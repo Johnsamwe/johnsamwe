@@ -1,13 +1,14 @@
 {
   "version": "1.0",
-  "generated_at": "2026-12-15T22:24:07.214Z",
+  "generated_at": "2026-12-15T22:48:39.122Z",
   "settings": {
     "brand": {
       "name": "JNOLOGY",
       "region": "TANZANIA",
       "tagline": "AFRICAN ROOTS · GLOBAL TECHNOLOGY · DIGITAL FUTURE",
       "page_title": "JNOLOGY — Tanzanian Technology & Software Solutions | John Samweli Semkuruto",
-      "meta_description": "JNOLOGY is a Tanzanian technology consultancy and software engineering portfolio by John Samweli Semkuruto. Custom business systems, web applications, database engineering, and IT solutions."
+      "meta_description": "JNOLOGY is a Tanzanian technology consultancy and software engineering portfolio by John Samweli Semkuruto. Custom business systems, web applications, database engineering, and IT solutions.",
+      "logo_url": "assets/image/jnology-logo.jpg"
     },
     "hero": {
       "eyebrow": "JNOLOGY / INDEPENDENT TECHNOLOGY PROFESSIONAL / TANZANIA",

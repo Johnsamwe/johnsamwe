@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JNOLOGY — Premier Admin Control &amp; Monitoring Console</title>
+  <link rel="icon" type="image/jpeg" href="assets/image/jnology-logo.jpg">
+  <link rel="apple-touch-icon" href="assets/image/jnology-logo.jpg">
   <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
   <script>
     globalThis.tailwind = globalThis.tailwind || {};
@@ -49,7 +51,7 @@
       <div class="tz-tri-bar h-1.5 w-full" aria-hidden="true"></div>
       <div class="px-6 py-4 bg-dark-surface-elevated border-b border-dark-border flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-tanzania-green"></span>
+          <img src="assets/image/jnology-logo.jpg" alt="JNOLOGY Logo" class="w-7 h-7 rounded-full object-cover border border-tanzania-gold/70">
           <span class="font-display font-bold tracking-tight text-on-dark-surface">JNOLOGY</span>
           <span class="font-mono text-xs text-tanzania-gold">/ ADMIN GATE</span>
         </div>
@@ -138,10 +140,8 @@
     <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-dark-surface border-r border-dark-border flex flex-col transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-200">
       <div class="tz-tri-bar h-1 w-full shrink-0"></div>
       <div class="h-14 px-4 border-b border-dark-border flex items-center justify-between shrink-0">
-        <a href="#overview" class="flex items-center gap-2">
-          <span class="w-7 h-7 rounded-sm bg-midnight-black border border-dark-border inline-flex items-center justify-center">
-            <span class="w-2 h-2 rounded-full bg-tanzania-green"></span>
-          </span>
+        <a href="#overview" class="flex items-center gap-2.5">
+          <img src="assets/image/jnology-logo.jpg" alt="JNOLOGY Logo" class="w-8 h-8 rounded-full object-cover border border-tanzania-gold/70 shrink-0">
           <div>
             <div class="font-display font-bold text-sm leading-none">JNOLOGY</div>
             <div class="font-mono text-[10px] text-tanzania-gold tracking-wider mt-0.5">PREMIER ADMIN</div>
@@ -387,6 +387,88 @@
       <div class="flex items-center justify-end gap-2.5">
         <button id="confirm-cancel" type="button" class="px-4 py-2 rounded-sm border border-dark-border text-sm text-dark-muted hover:text-white">Cancel</button>
         <button id="confirm-ok" type="button" class="px-4 py-2 rounded-sm bg-error text-white font-semibold text-sm hover:opacity-90">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FACEBOOK / TIKTOK-STYLE INTERACTIVE IMAGE CROPPER MODAL -->
+  <div id="crop-modal" hidden role="dialog" aria-modal="true" aria-labelledby="crop-modal-title" class="fixed inset-0 z-50 bg-midnight-black/90 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-dark-surface border border-dark-border rounded-lg w-full max-w-2xl overflow-hidden shadow-2xl my-auto">
+      <div class="tz-tri-bar h-1 w-full"></div>
+      <div class="px-5 py-3.5 bg-dark-surface-elevated border-b border-dark-border flex items-center justify-between gap-2">
+        <div>
+          <span class="font-mono text-[11px] text-tanzania-gold uppercase">SOCIAL-STYLE STUDIO EDITOR</span>
+          <h3 id="crop-modal-title" class="font-display font-bold text-base">Crop, Zoom &amp; Position Image</h3>
+        </div>
+        <button id="crop-close-btn" type="button" aria-label="Close cropper" class="text-dark-muted hover:text-white p-1">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+        <!-- Interactive Drag & Zoom Canvas -->
+        <div class="md:col-span-7 flex flex-col items-center gap-2">
+          <div class="relative rounded-md overflow-hidden border border-dark-border bg-midnight-black shadow-inner">
+            <canvas id="crop-stage" width="340" height="340" style="touch-action: none;" class="block cursor-grab active:cursor-grabbing max-w-full"></canvas>
+          </div>
+          <span class="font-mono text-[11px] text-dark-muted">Drag image to reposition · Scroll or slide to zoom</span>
+        </div>
+
+        <!-- Frame Presets, Controls & Live Preview -->
+        <div class="md:col-span-5 flex flex-col gap-4">
+          <div>
+            <span class="font-mono text-[11px] text-dark-muted uppercase block mb-1.5">Frame Style (Facebook / TikTok)</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-crop-preset="circle" class="crop-preset-btn px-2.5 py-1.5 rounded-sm font-mono text-[11px] border border-tanzania-green bg-tanzania-green/20 text-tanzania-green font-semibold">Avatar Circle</button>
+              <button type="button" data-crop-preset="square" class="crop-preset-btn px-2.5 py-1.5 rounded-sm font-mono text-[11px] border border-dark-border bg-midnight-black text-dark-muted hover:text-white">Square 1:1</button>
+              <button type="button" data-crop-preset="wide" class="crop-preset-btn px-2.5 py-1.5 rounded-sm font-mono text-[11px] border border-dark-border bg-midnight-black text-dark-muted hover:text-white">FB Cover 16:9</button>
+              <button type="button" data-crop-preset="portrait" class="crop-preset-btn px-2.5 py-1.5 rounded-sm font-mono text-[11px] border border-dark-border bg-midnight-black text-dark-muted hover:text-white">TikTok 4:5</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="font-mono text-[11px] text-dark-muted uppercase">Zoom</span>
+              <span id="crop-zoom-val" class="font-mono text-[11px] text-tanzania-gold">1.00x</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="crop-zoom-out" class="w-7 h-7 rounded-sm border border-dark-border bg-midnight-black text-sm hover:border-tanzania-green">-</button>
+              <input id="crop-zoom-slider" type="range" min="1" max="3.5" step="0.02" value="1" class="flex-1 accent-tanzania-green">
+              <button type="button" id="crop-zoom-in" class="w-7 h-7 rounded-sm border border-dark-border bg-midnight-black text-sm hover:border-tanzania-green">+</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="crop-rot-left" class="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-sm border border-dark-border bg-midnight-black font-mono text-[11px] hover:border-ocean-blue">
+              <span class="material-symbols-outlined text-sm">rotate_left</span>
+              <span>-90°</span>
+            </button>
+            <button type="button" id="crop-rot-right" class="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-sm border border-dark-border bg-midnight-black font-mono text-[11px] hover:border-ocean-blue">
+              <span class="material-symbols-outlined text-sm">rotate_right</span>
+              <span>+90°</span>
+            </button>
+            <button type="button" id="crop-reset-btn" class="px-2.5 py-1.5 rounded-sm border border-dark-border bg-midnight-black font-mono text-[11px] text-dark-muted hover:text-white">Reset</button>
+          </div>
+
+          <div class="p-3 rounded-md bg-midnight-black border border-dark-border flex items-center gap-3">
+            <canvas id="crop-preview" width="64" height="64" class="w-14 h-14 bg-dark-surface border border-tanzania-gold/60 rounded-full shrink-0 object-cover"></canvas>
+            <div class="text-xs">
+              <div class="font-semibold text-on-dark-surface">Live Profile Preview</div>
+              <div id="crop-output-dim" class="font-mono text-[11px] text-dark-muted">600 × 600 px</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-dark-surface-elevated border-t border-dark-border flex flex-wrap items-center justify-between gap-2">
+        <button id="crop-skip-btn" type="button" class="px-3 py-2 rounded-sm border border-dark-border bg-midnight-black font-mono text-xs text-dark-muted hover:text-white">Upload Original (No Crop)</button>
+        <div class="flex items-center gap-2">
+          <button id="crop-cancel-btn" type="button" class="px-4 py-2 rounded-sm border border-dark-border text-sm text-dark-muted hover:text-white">Cancel</button>
+          <button id="crop-confirm-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-semibold text-sm hover:bg-primary-deep hover:text-white">
+            <span class="material-symbols-outlined text-base">crop</span>
+            <span>Crop &amp; Upload</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>

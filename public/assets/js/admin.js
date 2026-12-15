@@ -1401,10 +1401,12 @@
     form.querySelectorAll('[data-upload-target]').forEach((fileInput) => {
       fileInput.addEventListener('change', async () => {
         const file = fileInput.files && fileInput.files[0];
+        fileInput.value = '';
         if (!file) return;
         const targetName = fileInput.getAttribute('data-upload-target');
         try {
-          const uploaded = await uploadImageFile(file);
+          const uploaded = await uploadWithCropper(file, { defaultPreset: colName === 'case_studies' ? 'wide' : 'square', title: 'Crop Case Study Image' });
+          if (!uploaded) return;
           const inputEl = form.querySelector(`[name="${targetName}"]`);
           if (inputEl) inputEl.value = uploaded.url;
           toast(`Uploaded ${uploaded.item.filename}`);
@@ -1442,6 +1444,273 @@
     };
 
     modal.removeAttribute('hidden');
+  }
+
+  function openImageCropper(file, { defaultPreset = 'circle', title = 'Crop, Zoom & Position Image' } = {}) {
+    return new Promise((resolve, reject) => {
+      const modal = document.getElementById('crop-modal');
+      const stage = document.getElementById('crop-stage');
+      const preview = document.getElementById('crop-preview');
+      const zoomSlider = document.getElementById('crop-zoom-slider');
+      const zoomValEl = document.getElementById('crop-zoom-val');
+      const dimEl = document.getElementById('crop-output-dim');
+      const titleEl = document.getElementById('crop-modal-title');
+      if (!modal || !stage || !preview) {
+        resolve({ mode: 'original', file });
+        return;
+      }
+
+      if (titleEl) titleEl.textContent = title;
+      const STAGE = 340;
+      const PRESETS = {
+        circle: { w: 270, h: 270, outW: 600, outH: 600, circle: true },
+        square: { w: 270, h: 270, outW: 600, outH: 600, circle: false },
+        wide: { w: 304, h: 171, outW: 1280, outH: 720, circle: false },
+        portrait: { w: 224, h: 280, outW: 800, outH: 1000, circle: false }
+      };
+
+      let presetKey = PRESETS[defaultPreset] ? defaultPreset : 'circle';
+      let zoom = 1;
+      let rotation = 0;
+      let offsetX = 0;
+      let offsetY = 0;
+      let img = new Image();
+      let dragging = false;
+      let lastX = 0;
+      let lastY = 0;
+
+      const getDims = () => {
+        const p = PRESETS[presetKey];
+        const oddRot = Math.abs(rotation / 90) % 2 === 1;
+        const rotW = oddRot ? img.naturalHeight : img.naturalWidth;
+        const rotH = oddRot ? img.naturalWidth : img.naturalHeight;
+        const baseScale = Math.max(p.w / Math.max(1, rotW), p.h / Math.max(1, rotH));
+        return { p, rotW, rotH, baseScale };
+      };
+
+      const clampOffsets = () => {
+        if (!img.naturalWidth) return;
+        const { p, rotW, rotH, baseScale } = getDims();
+        const maxOx = Math.max(0, (rotW * baseScale * zoom - p.w) / 2);
+        const maxOy = Math.max(0, (rotH * baseScale * zoom - p.h) / 2);
+        offsetX = Math.max(-maxOx, Math.min(maxOx, offsetX));
+        offsetY = Math.max(-maxOy, Math.min(maxOy, offsetY));
+      };
+
+      const draw = () => {
+        if (!img.naturalWidth) return;
+        clampOffsets();
+        const { p, baseScale } = getDims();
+        const ctx = stage.getContext('2d');
+        ctx.clearRect(0, 0, STAGE, STAGE);
+        ctx.fillStyle = '#111820';
+        ctx.fillRect(0, 0, STAGE, STAGE);
+
+        // Draw transformed image
+        ctx.save();
+        ctx.translate(STAGE / 2 + offsetX, STAGE / 2 + offsetY);
+        ctx.rotate((rotation * Math.PI) / 180);
+        const s = baseScale * zoom;
+        ctx.scale(s, s);
+        ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+        ctx.restore();
+
+        // Darken outside crop frame (Facebook / TikTok studio mask)
+        const fx = (STAGE - p.w) / 2;
+        const fy = (STAGE - p.h) / 2;
+        ctx.save();
+        ctx.fillStyle = 'rgba(11, 16, 22, 0.72)';
+        ctx.beginPath();
+        ctx.rect(0, 0, STAGE, STAGE);
+        if (p.circle) {
+          ctx.arc(STAGE / 2, STAGE / 2, p.w / 2, 0, Math.PI * 2, true);
+        } else {
+          ctx.rect(fx + p.w, fy, -p.w, p.h);
+        }
+        ctx.fill();
+        ctx.restore();
+
+        // Crisp border & subtle rule-of-thirds guides
+        ctx.save();
+        ctx.strokeStyle = '#159B55';
+        ctx.lineWidth = 2;
+        if (p.circle) {
+          ctx.beginPath();
+          ctx.arc(STAGE / 2, STAGE / 2, p.w / 2, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.strokeRect(fx, fy, p.w, p.h);
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+          ctx.lineWidth = 1;
+          for (let i = 1; i <= 2; i += 1) {
+            ctx.beginPath();
+            ctx.moveTo(fx + (p.w * i) / 3, fy);
+            ctx.lineTo(fx + (p.w * i) / 3, fy + p.h);
+            ctx.moveTo(fx, fy + (p.h * i) / 3);
+            ctx.lineTo(fx + p.w, fy + (p.h * i) / 3);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // Update live preview thumbnail
+        const pCtx = preview.getContext('2d');
+        pCtx.clearRect(0, 0, preview.width, preview.height);
+        pCtx.fillStyle = '#111820';
+        pCtx.fillRect(0, 0, preview.width, preview.height);
+        const pScale = Math.min(preview.width / p.w, preview.height / p.h);
+        pCtx.save();
+        pCtx.translate(preview.width / 2 + offsetX * pScale, preview.height / 2 + offsetY * pScale);
+        pCtx.rotate((rotation * Math.PI) / 180);
+        pCtx.scale(s * pScale, s * pScale);
+        pCtx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+        pCtx.restore();
+        preview.classList.toggle('rounded-full', p.circle);
+        preview.classList.toggle('rounded-sm', !p.circle);
+
+        if (zoomValEl) zoomValEl.textContent = `${zoom.toFixed(2)}x`;
+        if (dimEl) dimEl.textContent = `${p.outW} × ${p.outH} px`;
+      };
+
+      const setPreset = (key) => {
+        presetKey = PRESETS[key] ? key : 'circle';
+        modal.querySelectorAll('.crop-preset-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-crop-preset') === presetKey;
+          btn.className = active
+            ? 'crop-preset-btn px-2.5 py-1.5 rounded-sm font-mono text-[11px] border border-tanzania-green bg-tanzania-green/20 text-tanzania-green font-semibold'
+            : 'crop-preset-btn px-2.5 py-1.5 rounded-sm font-mono text-[11px] border border-dark-border bg-midnight-black text-dark-muted hover:text-white';
+        });
+        draw();
+      };
+
+      const cleanup = () => {
+        modal.setAttribute('hidden', '');
+        stage.onpointerdown = null;
+        stage.onpointermove = null;
+        stage.onpointerup = null;
+        stage.onpointercancel = null;
+        stage.onwheel = null;
+      };
+
+      // Wire controls
+      modal.querySelectorAll('.crop-preset-btn').forEach((btn) => {
+        btn.onclick = () => setPreset(btn.getAttribute('data-crop-preset'));
+      });
+
+      if (zoomSlider) {
+        zoomSlider.value = '1';
+        zoomSlider.oninput = () => {
+          zoom = Number.parseFloat(zoomSlider.value) || 1;
+          draw();
+        };
+      }
+      document.getElementById('crop-zoom-in').onclick = () => {
+        zoom = Math.min(3.5, zoom + 0.15);
+        if (zoomSlider) zoomSlider.value = String(zoom);
+        draw();
+      };
+      document.getElementById('crop-zoom-out').onclick = () => {
+        zoom = Math.max(1, zoom - 0.15);
+        if (zoomSlider) zoomSlider.value = String(zoom);
+        draw();
+      };
+      document.getElementById('crop-rot-left').onclick = () => {
+        rotation = (rotation - 90) % 360;
+        draw();
+      };
+      document.getElementById('crop-rot-right').onclick = () => {
+        rotation = (rotation + 90) % 360;
+        draw();
+      };
+      document.getElementById('crop-reset-btn').onclick = () => {
+        zoom = 1;
+        rotation = 0;
+        offsetX = 0;
+        offsetY = 0;
+        if (zoomSlider) zoomSlider.value = '1';
+        draw();
+      };
+
+      stage.onpointerdown = (e) => {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        stage.setPointerCapture(e.pointerId);
+      };
+      stage.onpointermove = (e) => {
+        if (!dragging) return;
+        offsetX += e.clientX - lastX;
+        offsetY += e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        draw();
+      };
+      stage.onpointerup = () => { dragging = false; };
+      stage.onpointercancel = () => { dragging = false; };
+      stage.onwheel = (e) => {
+        e.preventDefault();
+        zoom = Math.max(1, Math.min(3.5, zoom + (e.deltaY < 0 ? 0.1 : -0.1)));
+        if (zoomSlider) zoomSlider.value = String(zoom);
+        draw();
+      };
+
+      document.getElementById('crop-close-btn').onclick = () => { cleanup(); resolve(null); };
+      document.getElementById('crop-cancel-btn').onclick = () => { cleanup(); resolve(null); };
+      document.getElementById('crop-skip-btn').onclick = () => { cleanup(); resolve({ mode: 'original', file }); };
+      document.getElementById('crop-confirm-btn').onclick = () => {
+        const { p, baseScale } = getDims();
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = p.outW;
+        outCanvas.height = p.outH;
+        const oCtx = outCanvas.getContext('2d');
+        oCtx.fillStyle = '#111820';
+        oCtx.fillRect(0, 0, p.outW, p.outH);
+
+        const factor = p.outW / p.w;
+        oCtx.save();
+        oCtx.translate(p.outW / 2 + offsetX * factor, p.outH / 2 + offsetY * factor);
+        oCtx.rotate((rotation * Math.PI) / 180);
+        const s = baseScale * zoom * factor;
+        oCtx.scale(s, s);
+        oCtx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+        oCtx.restore();
+
+        const dataBase64 = outCanvas.toDataURL('image/jpeg', 0.92);
+        const baseName = String(file.name || 'cropped').replace(/\.[^.]+$/, '');
+        cleanup();
+        resolve({ mode: 'cropped', filename: `${baseName}-cropped.jpg`, mimeType: 'image/jpeg', dataBase64 });
+      };
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        img.onload = () => {
+          setPreset(presetKey);
+          modal.removeAttribute('hidden');
+          draw();
+        };
+        img.onerror = () => reject(new Error('Could not decode selected image.'));
+        img.src = String(reader.result || '');
+      };
+      reader.onerror = () => reject(new Error('Failed to read image file.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadWithCropper(file, cropOpts = {}) {
+    const choice = await openImageCropper(file, cropOpts);
+    if (!choice) return null;
+    if (choice.mode === 'cropped') {
+      return api('/api/admin/upload', {
+        method: 'POST',
+        body: JSON.stringify({
+          filename: choice.filename,
+          mimeType: choice.mimeType,
+          dataBase64: choice.dataBase64,
+          alt_text: choice.filename
+        })
+      });
+    }
+    return uploadImageFile(file);
   }
 
   async function uploadImageFile(file) {
@@ -1554,15 +1823,38 @@
             <label class="flex flex-col gap-1"><span class="font-mono text-xs text-dark-muted">META SPECIALIZATION</span><input name="meta_specialization" value="${esc(hero.meta_specialization)}" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm"></label>
             <label class="flex flex-col gap-1"><span class="font-mono text-xs text-dark-muted">META BRAND</span><input name="meta_brand" value="${esc(hero.meta_brand)}" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm"></label>
           </div>
+          <div class="flex flex-col gap-1.5">
+            <span class="font-mono text-xs text-dark-muted">PAGE TITLE ICON / HEADER LOGO</span>
+            <div class="flex flex-wrap items-center gap-3 p-3 rounded-sm bg-midnight-black border border-dark-border">
+              <img id="brand-logo-preview" src="${esc(brand.logo_url || 'assets/image/jnology-logo.jpg')}" alt="Brand Logo" class="w-12 h-12 rounded-full object-cover border border-tanzania-gold/70 shrink-0">
+              <input name="logo_url" value="${esc(brand.logo_url || 'assets/image/jnology-logo.jpg')}" class="flex-1 min-w-[180px] rounded-sm bg-dark-surface border border-dark-border px-3 py-2 text-sm">
+              <label class="cursor-pointer px-3 py-2 rounded-sm bg-ocean-blue text-on-ocean-blue font-mono text-xs font-semibold shrink-0 hover:opacity-90">
+                UPLOAD &amp; CROP LOGO
+                <input id="logo-upload-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
+              </label>
+            </div>
+          </div>
           <div><button type="submit" class="px-4 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-semibold text-sm">Save Brand &amp; Hero</button></div>
         </form>
       `;
+      document.getElementById('logo-upload-input').addEventListener('change', async (ev) => {
+        const file = ev.target.files?.[0];
+        ev.target.value = '';
+        if (!file) return;
+        try {
+          const up = await uploadWithCropper(file, { defaultPreset: 'circle', title: 'Crop Brand & Page Title Logo' });
+          if (!up) return;
+          document.querySelector('#settings-hero-form [name="logo_url"]').value = up.url;
+          document.getElementById('brand-logo-preview').src = up.url;
+          toast('Logo cropped & uploaded — click Save Brand & Hero to apply');
+        } catch (err) { toast(err.message, 'error'); }
+      });
       document.getElementById('settings-hero-form').onsubmit = async (e) => {
         e.preventDefault();
         const f = e.target;
         await api('/api/admin/settings/brand', {
           method: 'PUT',
-          body: JSON.stringify({ name: f.brand_name.value, region: f.brand_region.value, tagline: f.brand_tagline.value })
+          body: JSON.stringify({ name: f.brand_name.value, region: f.brand_region.value, tagline: f.brand_tagline.value, logo_url: f.logo_url.value })
         });
         await api('/api/admin/settings/hero', {
           method: 'PUT',
@@ -1591,12 +1883,14 @@
             <label class="flex flex-col gap-1"><span class="font-mono text-xs text-dark-muted">SPECIALIZATION</span><input name="specialization" value="${esc(c.specialization)}" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm"></label>
             <label class="flex flex-col gap-1"><span class="font-mono text-xs text-dark-muted">VERIFIED SKILLS</span><input name="verified_skills" value="${esc(c.verified_skills)}" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm"></label>
           </div>
-          <div class="flex flex-col gap-1">
-            <span class="font-mono text-xs text-dark-muted">PORTRAIT IMAGE URL</span>
-            <div class="flex gap-2">
-              <input name="portrait_url" value="${esc(c.portrait_url)}" class="flex-1 rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm">
-              <label class="cursor-pointer px-3 py-2 rounded-sm bg-ocean-blue text-on-ocean-blue font-mono text-xs font-semibold shrink-0">
-                UPLOAD PORTRAIT
+          <div class="flex flex-col gap-1.5">
+            <span class="font-mono text-xs text-dark-muted">PORTRAIT IMAGE (FACEBOOK / TIKTOK STYLE CROP &amp; PREVIEW)</span>
+            <div class="flex flex-wrap items-center gap-3 p-3 rounded-sm bg-midnight-black border border-dark-border">
+              <img id="idcard-portrait-preview" src="${esc(c.portrait_url)}" alt="Consultant Portrait Preview" class="w-16 h-16 rounded-full object-cover border-2 border-tanzania-green shrink-0 bg-dark-surface">
+              <input name="portrait_url" value="${esc(c.portrait_url)}" class="flex-1 min-w-[200px] rounded-sm bg-dark-surface border border-dark-border px-3 py-2 text-sm">
+              <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-ocean-blue text-on-ocean-blue font-mono text-xs font-semibold shrink-0 hover:opacity-90">
+                <span class="material-symbols-outlined text-sm">crop</span>
+                <span>UPLOAD &amp; CROP</span>
                 <input id="portrait-upload-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
               </label>
             </div>
@@ -1604,13 +1898,19 @@
           <div><button type="submit" class="px-4 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-semibold text-sm">Save Consultant Card</button></div>
         </form>
       `;
+      document.querySelector('#settings-id-form [name="portrait_url"]').addEventListener('input', (ev) => {
+        if (ev.target.value.trim()) document.getElementById('idcard-portrait-preview').src = ev.target.value.trim();
+      });
       document.getElementById('portrait-upload-input').addEventListener('change', async (ev) => {
         const file = ev.target.files?.[0];
+        ev.target.value = '';
         if (!file) return;
         try {
-          const up = await uploadImageFile(file);
+          const up = await uploadWithCropper(file, { defaultPreset: 'circle', title: 'Crop Profile Portrait (Facebook / TikTok Style)' });
+          if (!up) return;
           document.querySelector('#settings-id-form [name="portrait_url"]').value = up.url;
-          toast('Portrait uploaded — click Save Consultant Card to apply');
+          document.getElementById('idcard-portrait-preview').src = up.url;
+          toast('Portrait cropped & uploaded — click Save Consultant Card to publish');
         } catch (err) { toast(err.message, 'error'); }
       });
       document.getElementById('settings-id-form').onsubmit = async (e) => {
@@ -1816,10 +2116,12 @@
 
     document.getElementById('media-upload-input').addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
+      e.target.value = '';
       if (!file) return;
       try {
-        await uploadImageFile(file);
-        toast('Image uploaded to server');
+        const up = await uploadWithCropper(file, { defaultPreset: 'square', title: 'Crop Media Asset' });
+        if (!up) return;
+        toast('Image cropped & uploaded to server');
         renderMedia(container);
       } catch (err) {
         toast(err.message, 'error');

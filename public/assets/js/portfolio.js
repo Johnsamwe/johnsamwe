@@ -83,6 +83,12 @@
     if (metaDesc && brand.meta_description) metaDesc.setAttribute('content', brand.meta_description);
     setText('nav-brand-name', brand.name || 'JNOLOGY');
     setText('nav-brand-region', `/ ${brand.region || 'TANZANIA'}`);
+    if (brand.logo_url) {
+      const fav = document.getElementById('site-favicon');
+      const navLogo = document.getElementById('nav-brand-logo');
+      if (fav) fav.setAttribute('href', brand.logo_url);
+      if (navLogo) navLogo.setAttribute('src', brand.logo_url);
+    }
 
     // Maintenance banner
     const mBanner = document.getElementById('maintenance-banner');

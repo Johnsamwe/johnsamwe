@@ -298,6 +298,7 @@ function seedIfEmpty(db) {
       brand: {
         name: 'JNOLOGY',
         region: 'TANZANIA',
+        logo_url: 'assets/image/jnology-logo.jpg',
         tagline: 'AFRICAN ROOTS · GLOBAL TECHNOLOGY · DIGITAL FUTURE',
         page_title: 'JNOLOGY — Tanzanian Technology & Software Solutions | John Samweli Semkuruto',
         meta_description: 'JNOLOGY is a Tanzanian technology consultancy and software engineering portfolio by John Samweli Semkuruto. Custom business systems, web applications, database engineering, and IT solutions.'
