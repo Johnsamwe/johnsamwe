@@ -1189,15 +1189,24 @@
       try {
         const gw = await api('/api/admin/payments/snippe-health');
         gatewayBannerHtml = `
-          <div class="bg-dark-surface border ${gw.connected ? 'border-tanzania-green/60' : 'border-error/60'} rounded-md p-4 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <span class="w-2.5 h-2.5 rounded-full ${gw.connected ? 'bg-tanzania-green' : 'bg-error'}"></span>
-              <div>
-                <div class="font-display font-bold text-sm">Snippe Mobile Money Gateway ${gw.connected ? 'Connected' : 'Not Connected'}</div>
-                <div class="font-mono text-xs text-dark-muted">Key: ${esc(gw.masked_key || 'Not set')} · Mode: ${gw.livemode ? 'LIVE' : 'TEST'} · Snippe Total Tx: ${Number(gw.total_snippe_payments || 0)}</div>
+          <div class="bg-dark-surface border ${gw.connected ? 'border-tanzania-green/60' : 'border-error/60'} rounded-md p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full ${gw.connected ? 'bg-tanzania-green' : 'bg-error'}"></span>
+                <div>
+                  <div class="font-display font-bold text-sm">Snippe Mobile Money Gateway: ${gw.connected ? 'CONNECTED &amp; VERIFIED' : 'KEY INVALID OR DISCONNECTED'}</div>
+                  <div class="font-mono text-xs text-dark-muted">
+                    Key: ${esc(gw.masked_key || 'Not set')} (${Number(gw.key_length || 0)} chars, source: ${esc(gw.source || 'none')}) · Mode: ${gw.livemode ? 'LIVE' : 'TEST'} · Balance: ${esc(gw.available_balance || 'N/A')} · Snippe Total Tx: ${Number(gw.total_snippe_payments || 0)}
+                  </div>
+                  ${gw.error ? `<div class="font-mono text-xs text-red-300 mt-1">Gateway Error: ${esc(gw.error)}</div>` : ''}
+                </div>
               </div>
+              <span class="font-mono text-[11px] text-tanzania-gold">Yas · Airtel · Halotel · Vodacom</span>
             </div>
-            <span class="font-mono text-[11px] text-tanzania-gold">Yas · Airtel · Halotel · Vodacom</span>
+            <form id="snippe-key-form" class="pt-3 border-t border-dark-border flex flex-wrap items-center gap-2">
+              <input id="snippe-key-input" type="password" required placeholder="Paste clean Snippe API key (snp_...) to verify &amp; activate immediately" class="flex-1 min-w-[240px] rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+              <button type="submit" class="px-3.5 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white">VERIFY &amp; SAVE KEY</button>
+            </form>
           </div>
         `;
       } catch {
@@ -1304,6 +1313,28 @@
         updateBulkBar();
       });
     });
+
+    // Wire Snippe API Key verify & save form (payments view)
+    const snippeForm = document.getElementById('snippe-key-form');
+    if (snippeForm) {
+      snippeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const keyInput = document.getElementById('snippe-key-input');
+        const val = keyInput ? keyInput.value.trim() : '';
+        if (!val) return;
+        try {
+          const res = await api('/api/admin/payments/snippe-key', {
+            method: 'PUT',
+            body: JSON.stringify({ api_key: val })
+          });
+          if (keyInput) keyInput.value = '';
+          toast(res.message || 'Snippe key verified and saved');
+          renderCollection(container, colName);
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    }
 
     // Wire row edit/code/delete
     container.querySelectorAll('[data-row-edit]').forEach((btn) => {

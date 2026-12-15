@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const { toNum } = require('../db');
-const { getSessionAdmin } = require('../auth');
+const { getSessionAdmin, getClientIp } = require('../auth');
 const { readJsonBody, cleanStr, cleanInt, isValidEmail } = require('../validators');
 const { recordTraffic, logAudit } = require('../telemetry');
 
@@ -15,8 +15,38 @@ const PROVIDERS = [
 
 const PROVIDER_SET = new Set(PROVIDERS.map((p) => p.id));
 
-function getSnippeKey() {
-  return String(process.env.SNIPPE_API_KEY || '').trim();
+/**
+ * Clean accidental quotes, Bearer prefix, SNIPPE_API_KEY= prefix, or whitespace from pasted API keys.
+ */
+function sanitizeSnippeKey(raw) {
+  let k = String(raw || '').trim();
+  if (/^SNIPPE_API_KEY\s*=/i.test(k)) {
+    k = k.replace(/^SNIPPE_API_KEY\s*=/i, '').trim();
+  }
+  if ((k.startsWith('"') && k.endsWith('"')) || (k.startsWith("'") && k.endsWith("'"))) {
+    k = k.slice(1, -1).trim();
+  }
+  if (/^Bearer\s+/i.test(k)) {
+    k = k.replace(/^Bearer\s+/i, '').trim();
+  }
+  if ((k.startsWith('"') && k.endsWith('"')) || (k.startsWith("'") && k.endsWith("'"))) {
+    k = k.slice(1, -1).trim();
+  }
+  return k.replace(/[\r\n\s]+/g, '');
+}
+
+function getSnippeKeyInfo(db) {
+  try {
+    const row = db.prepare("SELECT value FROM server_secrets WHERE key = 'SNIPPE_API_KEY'").get();
+    if (row && row.value) {
+      const cleanedDb = sanitizeSnippeKey(row.value);
+      if (cleanedDb) return { key: cleanedDb, source: 'admin_db' };
+    }
+  } catch {
+    // Ignore if table not ready
+  }
+  const cleanedEnv = sanitizeSnippeKey(process.env.SNIPPE_API_KEY || '');
+  return { key: cleanedEnv, source: cleanedEnv ? 'env' : 'none' };
 }
 
 function maskKey(key) {
@@ -48,8 +78,8 @@ function splitName(fullName) {
   return { firstname: parts[0], lastname: parts.slice(1).join(' ') };
 }
 
-async function snippeFetch(endpoint, options = {}) {
-  const apiKey = getSnippeKey();
+async function snippeFetch(dbOrKey, endpoint, options = {}) {
+  const apiKey = typeof dbOrKey === 'string' ? sanitizeSnippeKey(dbOrKey) : getSnippeKeyInfo(dbOrKey).key;
   if (!apiKey) {
     const err = new Error('Snippe payment gateway is not configured on this server (missing SNIPPE_API_KEY).');
     err.statusCode = 503;
@@ -101,7 +131,7 @@ function formatTzs(amount) {
 async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
   // 1. Public Payment Config (safe metadata only - never exposes secret key)
   if (req.method === 'GET' && pathname === '/api/public/payments/config') {
-    const key = getSnippeKey();
+    const { key } = getSnippeKeyInfo(db);
     return sendJson(res, 200, {
       ok: true,
       enabled: Boolean(key),
@@ -168,7 +198,7 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
       ...(webhookUrl ? { webhook_url: webhookUrl } : {})
     };
 
-    const result = await snippeFetch('/v1/payments', {
+    const result = await snippeFetch(db, '/v1/payments', {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify(payload)
@@ -217,7 +247,7 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
   const statusMatch = /^\/api\/public\/payments\/([A-Za-z0-9_-]+)\/status$/.exec(pathname);
   if (req.method === 'GET' && statusMatch) {
     const reference = statusMatch[1];
-    const result = await snippeFetch(`/v1/payments/${encodeURIComponent(reference)}`, { method: 'GET' });
+    const result = await snippeFetch(db, `/v1/payments/${encodeURIComponent(reference)}`, { method: 'GET' });
     if (!result.ok) {
       const msg = result.json?.message || `Could not check payment status (${result.status}).`;
       return sendJson(res, result.status === 404 ? 404 : 502, { ok: false, error: msg });
@@ -255,7 +285,7 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
   const pushMatch = /^\/api\/public\/payments\/([A-Za-z0-9_-]+)\/push$/.exec(pathname);
   if (req.method === 'POST' && pushMatch) {
     const reference = pushMatch[1];
-    const result = await snippeFetch(`/v1/payments/${encodeURIComponent(reference)}/push`, { method: 'POST', body: '{}' });
+    const result = await snippeFetch(db, `/v1/payments/${encodeURIComponent(reference)}/push`, { method: 'POST', body: '{}' });
     if (!result.ok) {
       const msg = result.json?.message || `Could not re-send USSD prompt (${result.status}).`;
       return sendJson(res, result.status >= 400 && result.status < 500 ? 400 : 502, { ok: false, error: msg });
@@ -286,50 +316,112 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
     const admin = getSessionAdmin(db, req);
     if (!admin) return sendJson(res, 401, { ok: false, error: 'Authentication required.' });
 
-    const key = getSnippeKey();
+    const { key, source } = getSnippeKeyInfo(db);
     if (!key) {
       return sendJson(res, 200, {
         ok: true,
         configured: false,
+        connected: false,
+        source,
         masked_key: '',
+        key_length: 0,
+        starts_with_snp: false,
         livemode: false,
+        available_balance: '',
         total_snippe_payments: 0,
-        error: 'SNIPPE_API_KEY is not set in environment.'
+        error: 'SNIPPE_API_KEY is not set in environment or Admin DB.'
       });
     }
 
     try {
-      const check = await snippeFetch('/v1/payments?limit=1', { method: 'GET' });
+      const [check, bal] = await Promise.all([
+        snippeFetch(key, '/v1/payments?limit=1', { method: 'GET' }),
+        snippeFetch(key, '/v1/payments/balance', { method: 'GET' })
+      ]);
       const items = check.json?.data?.items || [];
       const total = Number(check.json?.data?.total || 0);
       const livemode = items[0] ? Boolean(items[0].livemode) : true;
+      const availableBalance = bal.ok ? (bal.json?.data?.available?.display || 'TSh 0') : '';
+      const errorMsg = !check.ok ? (check.json?.message || check.json?.error || `Snippe returned HTTP ${check.status}`) : '';
+
       logAudit(db, {
         admin,
         action: 'HEALTH_CHECK',
         entityType: 'payments',
-        summary: `Verified Snippe API connectivity (HTTP ${check.status})`
+        summary: `Verified Snippe API connectivity (HTTP ${check.status}, source=${source})`,
+        ip: getClientIp(req)
       });
+
       return sendJson(res, 200, {
         ok: true,
         configured: true,
         connected: check.ok,
         status_code: check.status,
+        source,
         masked_key: maskKey(key),
+        key_length: key.length,
+        starts_with_snp: key.startsWith('snp_'),
         livemode,
-        total_snippe_payments: total
+        available_balance: availableBalance,
+        total_snippe_payments: total,
+        error: errorMsg
       });
     } catch (err) {
       return sendJson(res, 200, {
         ok: true,
         configured: true,
         connected: false,
+        source,
         masked_key: maskKey(key),
+        key_length: key.length,
+        starts_with_snp: key.startsWith('snp_'),
         error: err.message
       });
     }
   }
 
+  // 7. Admin: Update & Verify Snippe API Key securely in server_secrets
+  if (req.method === 'PUT' && pathname === '/api/admin/payments/snippe-key') {
+    const admin = getSessionAdmin(db, req);
+    if (!admin) return sendJson(res, 401, { ok: false, error: 'Authentication required.' });
+
+    const body = await readJsonBody(req, 32 * 1024);
+    const cleaned = sanitizeSnippeKey(body.api_key);
+    if (!cleaned || !cleaned.startsWith('snp_') || cleaned.length < 24) {
+      return sendJson(res, 400, { ok: false, error: 'Invalid format. Snippe API key must start with "snp_".' });
+    }
+
+    const verify = await snippeFetch(cleaned, '/v1/payments/balance', { method: 'GET' });
+    if (!verify.ok) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: verify.json?.message || `Snippe rejected this key (HTTP ${verify.status}).`
+      });
+    }
+
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO server_secrets (key, value, updated_at) VALUES ('SNIPPE_API_KEY', ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `).run(cleaned, now);
+
+    logAudit(db, {
+      admin,
+      action: 'UPDATE_SECRET',
+      entityType: 'payments',
+      summary: `Updated and verified Snippe API key (${maskKey(cleaned)})`,
+      ip: getClientIp(req)
+    });
+
+    return sendJson(res, 200, {
+      ok: true,
+      masked_key: maskKey(cleaned),
+      available_balance: verify.json?.data?.available?.display || 'TSh 0',
+      message: 'Snippe API key verified live and saved securely.'
+    });
+  }
+
   return false;
 }
 
-module.exports = { handlePaymentRoutes };
+module.exports = { handlePaymentRoutes, sanitizeSnippeKey };

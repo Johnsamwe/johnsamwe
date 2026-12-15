@@ -141,7 +141,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { ok: false, error: 'Cross-origin mutation blocked.' });
       }
 
-      if (pathname.startsWith('/api/public/payments/') || pathname === '/api/admin/payments/snippe-health') {
+      if (pathname.startsWith('/api/public/payments/') || pathname.startsWith('/api/admin/payments/')) {
         const handled = await handlePaymentRoutes(req, res, pathname, { db, sendJson });
         if (handled !== false) return;
       }
