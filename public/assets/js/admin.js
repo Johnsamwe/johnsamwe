@@ -1196,16 +1196,18 @@
                 <div>
                   <div class="font-display font-bold text-sm">Snippe Mobile Money Gateway: ${gw.connected ? 'CONNECTED &amp; VERIFIED' : 'KEY INVALID OR DISCONNECTED'}</div>
                   <div class="font-mono text-xs text-dark-muted">
-                    Key: ${esc(gw.masked_key || 'Not set')} (${Number(gw.key_length || 0)} chars, source: ${esc(gw.source || 'none')}) · Mode: ${gw.livemode ? 'LIVE' : 'TEST'} · Balance: ${esc(gw.available_balance || 'N/A')} · Snippe Total Tx: ${Number(gw.total_snippe_payments || 0)}
+                    Key: ${esc(gw.masked_key || 'Not set')} (${Number(gw.key_length || 0)} chars, source: ${esc(gw.source || 'none')}) · Mode: ${gw.livemode ? 'LIVE' : 'TEST'} · Balance: ${esc(gw.available_balance || 'N/A')} · Webhook Signing: ${gw.webhook_secret_configured ? 'ACTIVE' : 'NOT SET'}
                   </div>
+                  <div class="font-mono text-[11px] text-ocean-blue mt-0.5">Webhook URL: ${esc(gw.webhook_url || '')}</div>
                   ${gw.error ? `<div class="font-mono text-xs text-red-300 mt-1">Gateway Error: ${esc(gw.error)}</div>` : ''}
                 </div>
               </div>
               <span class="font-mono text-[11px] text-tanzania-gold">Yas · Airtel · Halotel · Vodacom</span>
             </div>
             <form id="snippe-key-form" class="pt-3 border-t border-dark-border flex flex-wrap items-center gap-2">
-              <input id="snippe-key-input" type="password" required placeholder="Paste clean Snippe API key (snp_...) to verify &amp; activate immediately" class="flex-1 min-w-[240px] rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
-              <button type="submit" class="px-3.5 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white">VERIFY &amp; SAVE KEY</button>
+              <input id="snippe-key-input" type="password" placeholder="Snippe API key (snp_...)" class="flex-1 min-w-[200px] rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+              <input id="snippe-wh-input" type="password" placeholder="Webhook Secret (whsec_..., optional)" class="flex-1 min-w-[200px] rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-ocean-blue focus:outline-none">
+              <button type="submit" class="px-3.5 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white">VERIFY &amp; SAVE</button>
             </form>
           </div>
         `;
@@ -1320,15 +1322,18 @@
       snippeForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const keyInput = document.getElementById('snippe-key-input');
-        const val = keyInput ? keyInput.value.trim() : '';
-        if (!val) return;
+        const whInput = document.getElementById('snippe-wh-input');
+        const api_key = keyInput ? keyInput.value.trim() : '';
+        const webhook_secret = whInput ? whInput.value.trim() : '';
+        if (!api_key && !webhook_secret) return;
         try {
           const res = await api('/api/admin/payments/snippe-key', {
             method: 'PUT',
-            body: JSON.stringify({ api_key: val })
+            body: JSON.stringify({ api_key, webhook_secret })
           });
           if (keyInput) keyInput.value = '';
-          toast(res.message || 'Snippe key verified and saved');
+          if (whInput) whInput.value = '';
+          toast(res.message || 'Snippe credentials verified and saved');
           renderCollection(container, colName);
         } catch (err) {
           toast(err.message, 'error');

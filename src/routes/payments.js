@@ -5,6 +5,7 @@ const { readJsonBody, cleanStr, cleanInt, isValidEmail } = require('../validator
 const { recordTraffic, logAudit } = require('../telemetry');
 
 const SNIPPE_BASE_URL = 'https://api.snippe.sh';
+const DEFAULT_PUBLIC_BASE_URL = 'https://jnology-platform.onrender.com';
 
 const PROVIDERS = [
   { id: 'mixx_by_yas', label: 'Mixx by Yas (Tigo)', image: 'assets/image/yas.jpg', prefixes: ['065', '067', '071'] },
@@ -16,12 +17,12 @@ const PROVIDERS = [
 const PROVIDER_SET = new Set(PROVIDERS.map((p) => p.id));
 
 /**
- * Clean accidental quotes, Bearer prefix, SNIPPE_API_KEY= prefix, or whitespace from pasted API keys.
+ * Clean accidental quotes, Bearer prefix, KEY= prefix, or whitespace from pasted API keys/secrets.
  */
 function sanitizeSnippeKey(raw) {
   let k = String(raw || '').trim();
-  if (/^SNIPPE_API_KEY\s*=/i.test(k)) {
-    k = k.replace(/^SNIPPE_API_KEY\s*=/i, '').trim();
+  if (/^(SNIPPE_API_KEY|SNIPPE_WEBHOOK_SECRET)\s*=/i.test(k)) {
+    k = k.replace(/^(SNIPPE_API_KEY|SNIPPE_WEBHOOK_SECRET)\s*=/i, '').trim();
   }
   if ((k.startsWith('"') && k.endsWith('"')) || (k.startsWith("'") && k.endsWith("'"))) {
     k = k.slice(1, -1).trim();
@@ -49,10 +50,87 @@ function getSnippeKeyInfo(db) {
   return { key: cleanedEnv, source: cleanedEnv ? 'env' : 'none' };
 }
 
+function getWebhookSecretInfo(db) {
+  try {
+    const row = db.prepare("SELECT value FROM server_secrets WHERE key = 'SNIPPE_WEBHOOK_SECRET'").get();
+    if (row && row.value) {
+      const cleanedDb = sanitizeSnippeKey(row.value);
+      if (cleanedDb) return { secret: cleanedDb, source: 'admin_db' };
+    }
+  } catch {
+    // Ignore if table not ready
+  }
+  const cleanedEnv = sanitizeSnippeKey(process.env.SNIPPE_WEBHOOK_SECRET || '');
+  return { secret: cleanedEnv, source: cleanedEnv ? 'env' : 'none' };
+}
+
 function maskKey(key) {
   if (!key) return '';
   if (key.length <= 12) return '****';
   return `${key.slice(0, 8)}...${key.slice(-6)}`;
+}
+
+/**
+ * Always resolve a valid HTTPS webhook URL required by Snippe POST /v1/payments.
+ */
+function resolveWebhookUrl(req) {
+  const envBase = String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (/^https:\/\/[^/]+/i.test(envBase)) {
+    return `${envBase}/api/public/payments/webhook`;
+  }
+  const fwdProto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const host = String(req?.headers?.host || '').trim();
+  if (fwdProto === 'https' && host && !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)) {
+    return `https://${host}/api/public/payments/webhook`;
+  }
+  return `${DEFAULT_PUBLIC_BASE_URL}/api/public/payments/webhook`;
+}
+
+function readRawBody(req, maxBytes = 256 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    let aborted = false;
+    req.on('data', (chunk) => {
+      if (aborted) return;
+      size += chunk.length;
+      if (size > maxBytes) {
+        aborted = true;
+        const err = new Error('Payload too large');
+        err.statusCode = 413;
+        reject(err);
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!aborted) resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', (err) => {
+      if (!aborted) reject(err);
+    });
+  });
+}
+
+function verifySnippeWebhookSignature(rawBody, timestampHeader, signatureHeader, secret) {
+  if (!signatureHeader || !timestampHeader || !secret) return false;
+  const ts = Number(timestampHeader);
+  if (!Number.isFinite(ts)) return false;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (Math.abs(nowSec - ts) > 300) return false;
+
+  const signedContent = `${timestampHeader}.${rawBody}`;
+  const computedHex = crypto.createHmac('sha256', secret).update(signedContent, 'utf8').digest('hex');
+
+  try {
+    const a = Buffer.from(computedHex, 'hex');
+    const b = Buffer.from(String(signatureHeader).trim(), 'hex');
+    if (a.length === 0 || a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -172,10 +250,7 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
 
     const idempotencyKey = `jnl-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
     const { firstname, lastname } = splitName(customerName);
-    const publicBaseUrl = String(process.env.PUBLIC_BASE_URL || '').trim();
-    const webhookUrl = publicBaseUrl.startsWith('https://')
-      ? `${publicBaseUrl.replace(/\/+$/, '')}/api/public/payments/webhook`
-      : '';
+    const webhookUrl = resolveWebhookUrl(req);
 
     const payload = {
       payment_type: 'mobile',
@@ -189,13 +264,13 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
         lastname,
         email: customerEmail
       },
+      webhook_url: webhookUrl,
       metadata: {
         purpose,
         provider_selected: provider,
         service_context: serviceContext,
         source: 'jnology-portfolio'
-      },
-      ...(webhookUrl ? { webhook_url: webhookUrl } : {})
+      }
     };
 
     const result = await snippeFetch(db, '/v1/payments', {
@@ -297,10 +372,26 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
     });
   }
 
-  // 5. Snippe Webhook Receiver
+  // 5. Snippe Webhook Receiver with HMAC-SHA256 Verification
   if (req.method === 'POST' && pathname === '/api/public/payments/webhook') {
-    const body = await readJsonBody(req, 128 * 1024);
-    const d = body.data || body;
+    const rawBody = await readRawBody(req, 256 * 1024);
+    const { secret } = getWebhookSecretInfo(db);
+    if (secret) {
+      const sig = req.headers['x-webhook-signature'];
+      const ts = req.headers['x-webhook-timestamp'];
+      if (!verifySnippeWebhookSignature(rawBody, ts, sig, secret)) {
+        return sendJson(res, 401, { ok: false, error: 'Invalid webhook signature' });
+      }
+    }
+
+    let parsed = {};
+    try {
+      parsed = rawBody ? JSON.parse(rawBody) : {};
+    } catch {
+      return sendJson(res, 400, { ok: false, error: 'Invalid webhook JSON' });
+    }
+
+    const d = parsed.data || parsed;
     const reference = cleanStr(d.reference || '', 120);
     const status = cleanStr(d.status || '', 40).toLowerCase();
     const failureReason = cleanStr(d.failure_reason || '', 500);
@@ -308,7 +399,7 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
       db.prepare('UPDATE payments SET status = ?, failure_reason = ?, updated_at = ? WHERE reference = ?')
         .run(status, failureReason, new Date().toISOString(), reference);
     }
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true, received: true });
   }
 
   // 6. Admin Snippe Health Check (masked key only)
@@ -317,6 +408,9 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
     if (!admin) return sendJson(res, 401, { ok: false, error: 'Authentication required.' });
 
     const { key, source } = getSnippeKeyInfo(db);
+    const { secret: whSecret, source: whSource } = getWebhookSecretInfo(db);
+    const webhookUrl = resolveWebhookUrl(req);
+
     if (!key) {
       return sendJson(res, 200, {
         ok: true,
@@ -326,6 +420,9 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
         masked_key: '',
         key_length: 0,
         starts_with_snp: false,
+        webhook_url: webhookUrl,
+        webhook_secret_configured: Boolean(whSecret),
+        webhook_secret_source: whSource,
         livemode: false,
         available_balance: '',
         total_snippe_payments: 0,
@@ -361,6 +458,9 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
         masked_key: maskKey(key),
         key_length: key.length,
         starts_with_snp: key.startsWith('snp_'),
+        webhook_url: webhookUrl,
+        webhook_secret_configured: Boolean(whSecret),
+        webhook_secret_source: whSource,
         livemode,
         available_balance: availableBalance,
         total_snippe_payments: total,
@@ -375,53 +475,75 @@ async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
         masked_key: maskKey(key),
         key_length: key.length,
         starts_with_snp: key.startsWith('snp_'),
+        webhook_url: webhookUrl,
+        webhook_secret_configured: Boolean(whSecret),
+        webhook_secret_source: whSource,
         error: err.message
       });
     }
   }
 
-  // 7. Admin: Update & Verify Snippe API Key securely in server_secrets
+  // 7. Admin: Update & Verify Snippe API Key + Optional Webhook Secret securely in server_secrets
   if (req.method === 'PUT' && pathname === '/api/admin/payments/snippe-key') {
     const admin = getSessionAdmin(db, req);
     if (!admin) return sendJson(res, 401, { ok: false, error: 'Authentication required.' });
 
     const body = await readJsonBody(req, 32 * 1024);
-    const cleaned = sanitizeSnippeKey(body.api_key);
-    if (!cleaned || !cleaned.startsWith('snp_') || cleaned.length < 24) {
-      return sendJson(res, 400, { ok: false, error: 'Invalid format. Snippe API key must start with "snp_".' });
-    }
+    const cleaned = body.api_key ? sanitizeSnippeKey(body.api_key) : '';
+    const cleanedWh = body.webhook_secret ? sanitizeSnippeKey(body.webhook_secret) : '';
 
-    const verify = await snippeFetch(cleaned, '/v1/payments/balance', { method: 'GET' });
-    if (!verify.ok) {
-      return sendJson(res, 400, {
-        ok: false,
-        error: verify.json?.message || `Snippe rejected this key (HTTP ${verify.status}).`
-      });
+    if (!cleaned && !cleanedWh) {
+      return sendJson(res, 400, { ok: false, error: 'Provide an API key (snp_...) or webhook secret (whsec_...).' });
     }
 
     const now = new Date().toISOString();
-    db.prepare(`
-      INSERT INTO server_secrets (key, value, updated_at) VALUES ('SNIPPE_API_KEY', ?, ?)
-      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
-    `).run(cleaned, now);
+    let balanceDisplay = '';
+
+    if (cleaned) {
+      if (!cleaned.startsWith('snp_') || cleaned.length < 24) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid format. Snippe API key must start with "snp_".' });
+      }
+      const verify = await snippeFetch(cleaned, '/v1/payments/balance', { method: 'GET' });
+      if (!verify.ok) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: verify.json?.message || `Snippe rejected this key (HTTP ${verify.status}).`
+        });
+      }
+      balanceDisplay = verify.json?.data?.available?.display || 'TSh 0';
+      db.prepare(`
+        INSERT INTO server_secrets (key, value, updated_at) VALUES ('SNIPPE_API_KEY', ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+      `).run(cleaned, now);
+    }
+
+    if (cleanedWh) {
+      if (!cleanedWh.startsWith('whsec_') || cleanedWh.length < 20) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid format. Webhook secret must start with "whsec_".' });
+      }
+      db.prepare(`
+        INSERT INTO server_secrets (key, value, updated_at) VALUES ('SNIPPE_WEBHOOK_SECRET', ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+      `).run(cleanedWh, now);
+    }
 
     logAudit(db, {
       admin,
       action: 'UPDATE_SECRET',
       entityType: 'payments',
-      summary: `Updated and verified Snippe API key (${maskKey(cleaned)})`,
+      summary: `Updated Snippe credentials (${cleaned ? 'API key ' + maskKey(cleaned) : ''}${cleaned && cleanedWh ? ', ' : ''}${cleanedWh ? 'Webhook secret' : ''})`,
       ip: getClientIp(req)
     });
 
     return sendJson(res, 200, {
       ok: true,
-      masked_key: maskKey(cleaned),
-      available_balance: verify.json?.data?.available?.display || 'TSh 0',
-      message: 'Snippe API key verified live and saved securely.'
+      masked_key: cleaned ? maskKey(cleaned) : undefined,
+      available_balance: balanceDisplay || undefined,
+      message: 'Snippe credentials verified and saved securely.'
     });
   }
 
   return false;
 }
 
-module.exports = { handlePaymentRoutes, sanitizeSnippeKey };
+module.exports = { handlePaymentRoutes, sanitizeSnippeKey, resolveWebhookUrl, verifySnippeWebhookSignature };

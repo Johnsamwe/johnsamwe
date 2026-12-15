@@ -11,5 +11,7 @@ services:
         value: "24"
       - key: SNIPPE_API_KEY
         sync: false
-      - key: PUBLIC_BASE_URL
+      - key: SNIPPE_WEBHOOK_SECRET
         sync: false
+      - key: PUBLIC_BASE_URL
+        value: "https://jnology-platform.onrender.com"
