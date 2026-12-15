@@ -1,0 +1,12 @@
+{
+  "name": "jnology-platform",
+  "version": "1.0.0",
+  "description": "JNOLOGY Portfolio, Admin Control & Monitoring Server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

@@ -1,0 +1,55 @@
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.hero-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(42, 53, 66, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(42, 53, 66, 0.35) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.tz-tri-bar {
+  background: linear-gradient(90deg, #159B55 0%, #159B55 38%, #EBC044 38%, #EBC044 46%, #111820 46%, #111820 54%, #EBC044 54%, #EBC044 62%, #1599C6 62%, #1599C6 100%);
+}
+
+/* Custom sleek scrollbar for dark terminal panels & code viewers */
+.jn-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.jn-scroll::-webkit-scrollbar-track {
+  background: #111820;
+}
+
+.jn-scroll::-webkit-scrollbar-thumb {
+  background: #2A3542;
+  border-radius: 4px;
+}
+
+.jn-scroll::-webkit-scrollbar-thumb:hover {
+  background: #159B55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

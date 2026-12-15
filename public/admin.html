@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JNOLOGY — Premier Admin Control &amp; Monitoring Console</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'midnight-black': '#111820',
+            'on-midnight-black': '#F7F8F5',
+            'dark-surface': '#18212B',
+            'on-dark-surface': '#F7F8F5',
+            'dark-surface-elevated': '#1F2A36',
+            'dark-border': '#2A3542',
+            'dark-muted': '#A5ACB7',
+            'tanzania-green': '#159B55',
+            'on-tanzania-green': '#00210D',
+            'primary-deep': '#006D39',
+            'ocean-blue': '#1599C6',
+            'tanzania-gold': '#EBC044',
+            'error': '#BA1A1A'
+          },
+          fontFamily: {
+            'display': ['"Space Grotesk"', 'sans-serif'],
+            'body': ['"Inter"', 'sans-serif'],
+            'mono': ['"JetBrains Mono"', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+</head>
+<body class="bg-midnight-black text-on-midnight-black font-body antialiased selection:bg-tanzania-green selection:text-on-tanzania-green">
+
+  <!-- LOGIN GATE -->
+  <div id="login-screen" class="min-h-screen hero-grid-bg flex flex-col justify-center items-center p-4">
+    <div class="w-full max-w-md bg-dark-surface border border-dark-border rounded-lg overflow-hidden shadow-2xl">
+      <div class="tz-tri-bar h-1.5 w-full" aria-hidden="true"></div>
+      <div class="px-6 py-4 bg-dark-surface-elevated border-b border-dark-border flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-tanzania-green"></span>
+          <span class="font-display font-bold tracking-tight text-on-dark-surface">JNOLOGY</span>
+          <span class="font-mono text-xs text-tanzania-gold">/ ADMIN GATE</span>
+        </div>
+        <a href="/" class="font-mono text-xs text-dark-muted hover:text-tanzania-green">← PORTFOLIO</a>
+      </div>
+      <form id="login-form" class="p-6 flex flex-col gap-4">
+        <div>
+          <h1 class="font-display text-2xl font-bold text-on-dark-surface">Control &amp; Monitoring Login</h1>
+          <p class="text-sm text-dark-muted mt-1">Sign in to manage portfolio data, selected code, media, inquiries, and server telemetry.</p>
+        </div>
+
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-xs text-dark-muted uppercase">Email or Username</span>
+          <input id="login-identifier" type="text" required autocomplete="username" placeholder="admin@jnology.tz" class="w-full rounded-sm bg-midnight-black border border-dark-border px-3.5 py-2.5 text-sm text-on-midnight-black placeholder:text-dark-muted focus:border-tanzania-green focus:ring-1 focus:ring-tanzania-green focus:outline-none">
+        </label>
+
+        <label class="flex flex-col gap-1.5">
+          <span class="font-mono text-xs text-dark-muted uppercase">Password</span>
+          <div class="relative">
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••••••" class="w-full rounded-sm bg-midnight-black border border-dark-border px-3.5 py-2.5 pr-10 text-sm text-on-midnight-black placeholder:text-dark-muted focus:border-tanzania-green focus:ring-1 focus:ring-tanzania-green focus:outline-none">
+            <button id="toggle-login-pw" type="button" aria-label="Toggle password visibility" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-dark-muted hover:text-on-midnight-black">
+              <span class="material-symbols-outlined text-lg">visibility</span>
+            </button>
+          </div>
+        </label>
+
+        <div id="login-error" hidden class="p-3 rounded-sm bg-error/20 border border-error text-sm text-red-200"></div>
+
+        <button id="login-submit" type="submit" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-sm bg-tanzania-green text-on-tanzania-green font-semibold text-sm hover:bg-primary-deep hover:text-white transition-colors">
+          <span>ACCESS ADMIN CONSOLE</span>
+          <span class="material-symbols-outlined text-lg">lock_open</span>
+        </button>
+
+        <div class="pt-3 border-t border-dark-border font-mono text-[11px] text-dark-muted flex items-center justify-between">
+          <span>Default: admin@jnology.tz</span>
+          <span>Pass: Admin@JNOLOGY2026</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADMIN CONSOLE SHELL -->
+  <div id="admin-shell" hidden class="min-h-screen flex bg-midnight-black text-on-midnight-black">
+
+    <!-- Sidebar -->
+    <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-dark-surface border-r border-dark-border flex flex-col transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-200">
+      <div class="tz-tri-bar h-1 w-full shrink-0"></div>
+      <div class="h-14 px-4 border-b border-dark-border flex items-center justify-between shrink-0">
+        <a href="#overview" class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-sm bg-midnight-black border border-dark-border inline-flex items-center justify-center">
+            <span class="w-2 h-2 rounded-full bg-tanzania-green"></span>
+          </span>
+          <div>
+            <div class="font-display font-bold text-sm leading-none">JNOLOGY</div>
+            <div class="font-mono text-[10px] text-tanzania-gold tracking-wider mt-0.5">PREMIER ADMIN</div>
+          </div>
+        </a>
+        <button id="sidebar-close-btn" type="button" class="lg:hidden text-dark-muted hover:text-white">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto jn-scroll p-3 flex flex-col gap-5 text-sm">
+        <div>
+          <div class="px-2.5 mb-1.5 font-mono text-[10px] text-dark-muted uppercase tracking-widest">Monitoring</div>
+          <div class="flex flex-col gap-0.5">
+            <button data-nav="overview" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-green">monitoring</span>
+              <span>Server &amp; Overview</span>
+            </button>
+            <button data-nav="analytics" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-ocean-blue">query_stats</span>
+              <span>Traffic &amp; Analytics</span>
+            </button>
+            <button data-nav="audit" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-gold">history</span>
+              <span>Audit Logs</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="px-2.5 mb-1.5 font-mono text-[10px] text-dark-muted uppercase tracking-widest">Content Control</div>
+          <div class="flex flex-col gap-0.5">
+            <button data-nav="settings" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-gold">tune</span>
+              <span>Site &amp; Identity</span>
+            </button>
+            <button data-nav="services" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-green">design_services</span>
+              <span>Services</span>
+            </button>
+            <button data-nav="case_studies" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-ocean-blue">work_history</span>
+              <span>Case Studies</span>
+            </button>
+            <button data-nav="verifications" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-green">verified</span>
+              <span>Verifications</span>
+            </button>
+            <button data-nav="directory_entries" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-gold">account_tree</span>
+              <span>Project Directory</span>
+            </button>
+            <button data-nav="engagements" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-ocean-blue">payments</span>
+              <span>Pricing &amp; Models</span>
+            </button>
+            <button data-nav="skills" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-green">terminal</span>
+              <span>Skills &amp; Stack</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="px-2.5 mb-1.5 font-mono text-[10px] text-dark-muted uppercase tracking-widest">Operations &amp; Code</div>
+          <div class="flex flex-col gap-0.5">
+            <button data-nav="inquiries" class="nav-item flex items-center justify-between px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-lg text-tanzania-green">inbox</span>
+                <span>Inquiries</span>
+              </span>
+              <span id="sidebar-unread-badge" hidden class="px-1.5 py-0.5 rounded-full bg-tanzania-green text-on-tanzania-green font-mono text-[10px] font-bold">0</span>
+            </button>
+            <button data-nav="code_snippets" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-gold">code_blocks</span>
+              <span>Selected Code &amp; Inject</span>
+            </button>
+            <button data-nav="media" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-ocean-blue">perm_media</span>
+              <span>Media Library</span>
+            </button>
+            <button data-nav="help_articles" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-green">quiz</span>
+              <span>Help &amp; FAQ Data</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="px-2.5 mb-1.5 font-mono text-[10px] text-dark-muted uppercase tracking-widest">System &amp; Support</div>
+          <div class="flex flex-col gap-0.5">
+            <button data-nav="security" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-gold">security</span>
+              <span>Admin Security</span>
+            </button>
+            <button data-nav="backup" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-ocean-blue">backup</span>
+              <span>Backup &amp; Restore</span>
+            </button>
+            <button data-nav="help_center" class="nav-item flex items-center gap-2.5 px-2.5 py-2 rounded-sm text-left hover:bg-dark-surface-elevated">
+              <span class="material-symbols-outlined text-lg text-tanzania-green">help</span>
+              <span>Admin Help Guide</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-dark-border bg-dark-surface-elevated text-xs">
+        <div class="flex items-center justify-between">
+          <div class="min-w-0">
+            <div id="sidebar-admin-name" class="font-semibold truncate">John Samweli</div>
+            <div id="sidebar-admin-role" class="font-mono text-[10px] text-tanzania-green uppercase">super_admin</div>
+          </div>
+          <button id="logout-btn" type="button" title="Sign Out" class="p-1.5 rounded-sm border border-dark-border text-dark-muted hover:text-white hover:border-error">
+            <span class="material-symbols-outlined text-base">logout</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="sticky top-0 z-30 h-15 bg-dark-surface/95 backdrop-blur border-b border-dark-border px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button id="sidebar-open-btn" type="button" class="lg:hidden p-1.5 rounded-sm border border-dark-border text-on-dark-surface">
+            <span class="material-symbols-outlined">menu</span>
+          </button>
+          <div>
+            <h2 id="view-title" class="font-display font-bold text-lg leading-tight">Server &amp; Overview</h2>
+            <p id="view-subtitle" class="font-mono text-[11px] text-dark-muted">Live Node.js telemetry, database health, and quick control</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <div id="server-pulse-pill" class="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-sm bg-midnight-black border border-dark-border font-mono text-xs">
+            <span class="w-2 h-2 rounded-full bg-tanzania-green animate-pulse"></span>
+            <span id="pulse-text">ONLINE · 0s</span>
+          </div>
+          <button id="refresh-now-btn" type="button" title="Refresh Data" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-dark-border bg-midnight-black font-mono text-xs text-dark-muted hover:text-white hover:border-tanzania-green">
+            <span class="material-symbols-outlined text-sm">refresh</span>
+            <span class="hidden md:inline">REFRESH</span>
+          </button>
+          <a href="/" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white transition-colors">
+            <span>LIVE SITE</span>
+            <span class="material-symbols-outlined text-sm">open_in_new</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Workspace Content -->
+      <main id="view-container" class="flex-1 p-4 sm:p-6 overflow-x-hidden"></main>
+    </div>
+  </div>
+
+  <!-- FLOATING BULK ACTION BAR -->
+  <div id="bulk-bar" hidden class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-dark-surface-elevated border border-tanzania-green rounded-md shadow-2xl px-4 py-2.5 flex flex-wrap items-center gap-2.5 max-w-[95vw]">
+    <span class="font-mono text-xs text-tanzania-gold font-semibold"><span id="bulk-count">0</span> SELECTED</span>
+    <span class="text-dark-border">|</span>
+    <button id="bulk-publish-btn" type="button" class="px-2.5 py-1 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:opacity-90">PUBLISH / ENABLE</button>
+    <button id="bulk-hide-btn" type="button" class="px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border text-on-midnight-black font-mono text-xs hover:border-tanzania-gold">HIDE / DISABLE</button>
+    <button id="bulk-code-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-ocean-blue text-on-ocean-blue font-mono text-xs font-semibold hover:opacity-90">
+      <span class="material-symbols-outlined text-sm">code</span>
+      <span>SELECTED CODE</span>
+    </button>
+    <button id="bulk-delete-btn" type="button" class="px-2.5 py-1 rounded-sm bg-error text-white font-mono text-xs font-semibold hover:opacity-90">DELETE SELECTED</button>
+    <button id="bulk-clear-btn" type="button" class="px-2 py-1 font-mono text-xs text-dark-muted hover:text-white">CLEAR</button>
+  </div>
+
+  <!-- EDITOR MODAL -->
+  <div id="editor-modal" hidden role="dialog" aria-modal="true" class="fixed inset-0 z-50 bg-midnight-black/80 flex items-center justify-center p-4">
+    <div class="bg-dark-surface border border-dark-border rounded-lg w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="tz-tri-bar h-1 w-full"></div>
+      <div class="px-5 py-3.5 bg-dark-surface-elevated border-b border-dark-border flex items-center justify-between">
+        <h3 id="editor-title" class="font-display font-bold text-base">Edit Record</h3>
+        <button id="editor-close" type="button" class="text-dark-muted hover:text-white">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <form id="editor-form" class="p-5 overflow-y-auto jn-scroll flex-1 flex flex-col gap-4"></form>
+      <div class="px-5 py-3.5 bg-dark-surface-elevated border-t border-dark-border flex items-center justify-end gap-2.5">
+        <button id="editor-cancel" type="button" class="px-4 py-2 rounded-sm border border-dark-border text-sm text-dark-muted hover:text-white">Cancel</button>
+        <button id="editor-save" type="submit" form="editor-form" class="px-4 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-semibold text-sm hover:bg-primary-deep hover:text-white">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SELECTED CODE INSPECTOR MODAL -->
+  <div id="code-modal" hidden role="dialog" aria-modal="true" class="fixed inset-0 z-50 bg-midnight-black/85 flex items-center justify-center p-4">
+    <div class="bg-dark-surface border border-dark-border rounded-lg w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="tz-tri-bar h-1 w-full"></div>
+      <div class="px-5 py-3.5 bg-dark-surface-elevated border-b border-dark-border flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 id="code-modal-title" class="font-display font-bold text-base">Selected Code Inspector</h3>
+          <p id="code-modal-sub" class="font-mono text-[11px] text-dark-muted">Inspect, copy, or download generated code for selected rows</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="inline-flex rounded-sm border border-dark-border bg-midnight-black p-0.5">
+            <button type="button" data-code-fmt="json" class="code-fmt-btn px-2.5 py-1 rounded-sm font-mono text-xs bg-tanzania-green text-on-tanzania-green">JSON</button>
+            <button type="button" data-code-fmt="html" class="code-fmt-btn px-2.5 py-1 rounded-sm font-mono text-xs text-dark-muted">HTML</button>
+            <button type="button" data-code-fmt="sql" class="code-fmt-btn px-2.5 py-1 rounded-sm font-mono text-xs text-dark-muted">SQL</button>
+          </div>
+          <button id="code-modal-close" type="button" class="text-dark-muted hover:text-white p-1">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </div>
+      <div class="p-4 flex-1 overflow-hidden flex flex-col">
+        <pre id="code-modal-output" class="flex-1 overflow-auto jn-scroll bg-midnight-black border border-dark-border rounded-sm p-4 font-mono text-xs text-on-midnight-black whitespace-pre"></pre>
+      </div>
+      <div class="px-5 py-3 bg-dark-surface-elevated border-t border-dark-border flex items-center justify-between gap-2">
+        <span id="code-modal-meta" class="font-mono text-xs text-dark-muted">0 records</span>
+        <div class="flex items-center gap-2">
+          <button id="code-copy-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-dark-border bg-midnight-black font-mono text-xs hover:border-tanzania-green">
+            <span class="material-symbols-outlined text-sm">content_copy</span>
+            <span>COPY CODE</span>
+          </button>
+          <button id="code-download-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold">
+            <span class="material-symbols-outlined text-sm">download</span>
+            <span>DOWNLOAD</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM MODAL -->
+  <div id="confirm-modal" hidden role="dialog" aria-modal="true" class="fixed inset-0 z-50 bg-midnight-black/80 flex items-center justify-center p-4">
+    <div class="bg-dark-surface border border-dark-border rounded-lg w-full max-w-md p-6 shadow-2xl">
+      <div class="flex items-center gap-3 text-error mb-3">
+        <span class="material-symbols-outlined text-2xl">warning</span>
+        <h3 id="confirm-title" class="font-display font-bold text-lg text-on-dark-surface">Confirm Deletion</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-dark-muted mb-6">Are you sure you want to delete this item? This action cannot be undone.</p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button id="confirm-cancel" type="button" class="px-4 py-2 rounded-sm border border-dark-border text-sm text-dark-muted hover:text-white">Cancel</button>
+        <button id="confirm-ok" type="button" class="px-4 py-2 rounded-sm bg-error text-white font-semibold text-sm hover:opacity-90">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div id="toast-stack" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <script src="/assets/js/admin.js"></script>
+</body>
+</html>
