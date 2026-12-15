@@ -141,6 +141,7 @@ function getMonitorSnapshot(db, dbPath) {
     skills: countTable('skills'),
     inquiries: countTable('inquiries'),
     unread_inquiries: Number(db.prepare("SELECT COUNT(*) AS c FROM inquiries WHERE status = 'new'").get().c || 0),
+    payments: countTable('payments'),
     code_snippets: countTable('code_snippets'),
     active_snippets: Number(db.prepare("SELECT COUNT(*) AS c FROM code_snippets WHERE is_active = 1 AND inject_location != 'none'").get().c || 0),
     help_articles: countTable('help_articles'),

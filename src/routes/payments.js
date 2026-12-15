@@ -1,0 +1,335 @@
+const crypto = require('node:crypto');
+const { toNum } = require('../db');
+const { getSessionAdmin } = require('../auth');
+const { readJsonBody, cleanStr, cleanInt, isValidEmail } = require('../validators');
+const { recordTraffic, logAudit } = require('../telemetry');
+
+const SNIPPE_BASE_URL = 'https://api.snippe.sh';
+
+const PROVIDERS = [
+  { id: 'mixx_by_yas', label: 'Mixx by Yas (Tigo)', image: 'assets/image/yas.jpg', prefixes: ['065', '067', '071'] },
+  { id: 'airtel_money', label: 'Airtel Money', image: 'assets/image/airtel.jpg', prefixes: ['068', '069', '078'] },
+  { id: 'halopesa', label: 'Halopesa (Halotel)', image: 'assets/image/halotel.jpg', prefixes: ['062'] },
+  { id: 'mpesa', label: 'M-Pesa (Vodacom)', image: 'assets/image/vodacom.jpg', prefixes: ['074', '075', '076'] }
+];
+
+const PROVIDER_SET = new Set(PROVIDERS.map((p) => p.id));
+
+function getSnippeKey() {
+  return String(process.env.SNIPPE_API_KEY || '').trim();
+}
+
+function maskKey(key) {
+  if (!key) return '';
+  if (key.length <= 12) return '****';
+  return `${key.slice(0, 8)}...${key.slice(-6)}`;
+}
+
+/**
+ * Normalize Tanzanian mobile number to 255XXXXXXXXX (12 digits).
+ */
+function normalizeTzPhone(input) {
+  let digits = String(input || '').replace(/[^\d]/g, '');
+  if (digits.startsWith('0') && digits.length === 10) {
+    digits = `255${digits.slice(1)}`;
+  } else if (digits.length === 9 && (digits.startsWith('6') || digits.startsWith('7'))) {
+    digits = `255${digits}`;
+  }
+  if (!/^255[67]\d{8}$/.test(digits)) {
+    return null;
+  }
+  return digits;
+}
+
+function splitName(fullName) {
+  const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstname: 'JNOLOGY', lastname: 'Client' };
+  if (parts.length === 1) return { firstname: parts[0], lastname: 'Client' };
+  return { firstname: parts[0], lastname: parts.slice(1).join(' ') };
+}
+
+async function snippeFetch(endpoint, options = {}) {
+  const apiKey = getSnippeKey();
+  if (!apiKey) {
+    const err = new Error('Snippe payment gateway is not configured on this server (missing SNIPPE_API_KEY).');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    Accept: 'application/json',
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(options.headers || {})
+  };
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    const resp = await fetch(`${SNIPPE_BASE_URL}${endpoint}`, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body,
+      signal: controller.signal
+    });
+    const text = await resp.text();
+    let json = {};
+    try {
+      json = text ? JSON.parse(text) : {};
+    } catch {
+      json = { message: text };
+    }
+    return { ok: resp.ok, status: resp.status, json };
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      const tErr = new Error('Snippe gateway timed out. Please try again.');
+      tErr.statusCode = 504;
+      throw tErr;
+    }
+    const nErr = new Error(`Could not reach Snippe payment gateway: ${err.message}`);
+    nErr.statusCode = 502;
+    throw nErr;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function formatTzs(amount) {
+  return `TZS ${Number(amount || 0).toLocaleString('en-US')}`;
+}
+
+async function handlePaymentRoutes(req, res, pathname, { db, sendJson }) {
+  // 1. Public Payment Config (safe metadata only - never exposes secret key)
+  if (req.method === 'GET' && pathname === '/api/public/payments/config') {
+    const key = getSnippeKey();
+    return sendJson(res, 200, {
+      ok: true,
+      enabled: Boolean(key),
+      currency: 'TZS',
+      min_amount: 500,
+      max_amount: 50000000,
+      support_phone: '0673374041',
+      providers: PROVIDERS
+    });
+  }
+
+  // 2. Initiate Instant Mobile Money USSD Push
+  if (req.method === 'POST' && pathname === '/api/public/payments/initiate') {
+    const body = await readJsonBody(req, 64 * 1024);
+    const amount = cleanInt(body.amount, 0, 0, 50000000);
+    const phone = normalizeTzPhone(body.phone);
+    const provider = cleanStr(body.provider, 40, 'mixx_by_yas').toLowerCase();
+    const purpose = cleanStr(body.purpose, 140, 'Advance / Support Payment');
+    const customerName = cleanStr(body.name, 120, 'JNOLOGY Client');
+    const customerEmail = cleanStr(body.email, 160, 'jnology3@gmail.com');
+    const serviceContext = cleanStr(body.service, 140, '');
+
+    if (amount < 500) {
+      return sendJson(res, 400, { ok: false, error: 'Minimum mobile money payment is TZS 500.' });
+    }
+    if (!phone) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'Enter a valid Tanzanian mobile number (e.g. 0673374041, 0754XXXXXX, or +2557XXXXXXXX).'
+      });
+    }
+    if (!PROVIDER_SET.has(provider)) {
+      return sendJson(res, 400, { ok: false, error: 'Please select Mixx by Yas, Airtel Money, Halopesa, or M-Pesa.' });
+    }
+    if (!isValidEmail(customerEmail)) {
+      return sendJson(res, 400, { ok: false, error: 'Please provide a valid email address for your payment receipt.' });
+    }
+
+    const idempotencyKey = `jnl-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+    const { firstname, lastname } = splitName(customerName);
+    const publicBaseUrl = String(process.env.PUBLIC_BASE_URL || '').trim();
+    const webhookUrl = publicBaseUrl.startsWith('https://')
+      ? `${publicBaseUrl.replace(/\/+$/, '')}/api/public/payments/webhook`
+      : '';
+
+    const payload = {
+      payment_type: 'mobile',
+      details: {
+        amount,
+        currency: 'TZS'
+      },
+      phone_number: phone,
+      customer: {
+        firstname,
+        lastname,
+        email: customerEmail
+      },
+      metadata: {
+        purpose,
+        provider_selected: provider,
+        service_context: serviceContext,
+        source: 'jnology-portfolio'
+      },
+      ...(webhookUrl ? { webhook_url: webhookUrl } : {})
+    };
+
+    const result = await snippeFetch('/v1/payments', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(payload)
+    });
+
+    if (!result.ok || result.json?.status === 'error') {
+      const msg = result.json?.message || result.json?.error || `Snippe rejected the payment request (${result.status}).`;
+      return sendJson(res, result.status >= 400 && result.status < 500 ? 400 : 502, {
+        ok: false,
+        error: msg
+      });
+    }
+
+    const d = result.json?.data || result.json || {};
+    const reference = cleanStr(d.reference || d.id || idempotencyKey, 120);
+    const status = cleanStr(d.status || 'pending', 40).toLowerCase();
+    const livemode = d.livemode ? 1 : 0;
+    const now = new Date().toISOString();
+
+    const ins = db.prepare(`
+      INSERT INTO payments (
+        reference, idempotency_key, provider, purpose, amount, currency,
+        phone, customer_name, customer_email, status, failure_reason, livemode, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 'TZS', ?, ?, ?, ?, '', ?, ?, ?)
+    `).run(reference, idempotencyKey, provider, purpose, amount, phone, customerName, customerEmail, status, livemode, now, now);
+
+    const id = toNum(ins.lastInsertRowid);
+    recordTraffic(db, req, { eventType: 'payment_init', path: '/api/public/payments/initiate', target: `${provider}:${amount}`, statusCode: 201 });
+
+    return sendJson(res, 201, {
+      ok: true,
+      id,
+      reference,
+      status,
+      amount,
+      currency: 'TZS',
+      display_amount: formatTzs(amount),
+      provider,
+      phone,
+      livemode: Boolean(livemode),
+      message: `USSD payment prompt sent to +${phone}. Enter your Mobile Money PIN on your phone to approve ${formatTzs(amount)}.`
+    });
+  }
+
+  // 3. Check Payment Status via Snippe API
+  const statusMatch = /^\/api\/public\/payments\/([A-Za-z0-9_-]+)\/status$/.exec(pathname);
+  if (req.method === 'GET' && statusMatch) {
+    const reference = statusMatch[1];
+    const result = await snippeFetch(`/v1/payments/${encodeURIComponent(reference)}`, { method: 'GET' });
+    if (!result.ok) {
+      const msg = result.json?.message || `Could not check payment status (${result.status}).`;
+      return sendJson(res, result.status === 404 ? 404 : 502, { ok: false, error: msg });
+    }
+
+    const d = result.json?.data || result.json || {};
+    const status = cleanStr(d.status || 'pending', 40).toLowerCase();
+    const failureReason = cleanStr(d.failure_reason || '', 500);
+    const provider = cleanStr(d.channel?.provider || '', 60);
+    const amountVal = d.amount?.value ?? d.amount ?? 0;
+    const amountDisplay = d.amount?.display || formatTzs(amountVal);
+    const now = new Date().toISOString();
+
+    db.prepare(`
+      UPDATE payments
+      SET status = ?, failure_reason = ?, provider = CASE WHEN ? != '' THEN ? ELSE provider END, updated_at = ?
+      WHERE reference = ?
+    `).run(status, failureReason, provider, provider, now, reference);
+
+    return sendJson(res, 200, {
+      ok: true,
+      reference: d.reference || reference,
+      status,
+      failure_reason: failureReason,
+      amount: Number(amountVal) || 0,
+      display_amount: amountDisplay,
+      provider,
+      completed_at: d.completed_at || '',
+      created_at: d.created_at || '',
+      livemode: Boolean(d.livemode)
+    });
+  }
+
+  // 4. Re-trigger USSD Push Prompt
+  const pushMatch = /^\/api\/public\/payments\/([A-Za-z0-9_-]+)\/push$/.exec(pathname);
+  if (req.method === 'POST' && pushMatch) {
+    const reference = pushMatch[1];
+    const result = await snippeFetch(`/v1/payments/${encodeURIComponent(reference)}/push`, { method: 'POST', body: '{}' });
+    if (!result.ok) {
+      const msg = result.json?.message || `Could not re-send USSD prompt (${result.status}).`;
+      return sendJson(res, result.status >= 400 && result.status < 500 ? 400 : 502, { ok: false, error: msg });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      reference,
+      message: 'USSD prompt re-sent to your phone. Please check your screen and enter your PIN.'
+    });
+  }
+
+  // 5. Snippe Webhook Receiver
+  if (req.method === 'POST' && pathname === '/api/public/payments/webhook') {
+    const body = await readJsonBody(req, 128 * 1024);
+    const d = body.data || body;
+    const reference = cleanStr(d.reference || '', 120);
+    const status = cleanStr(d.status || '', 40).toLowerCase();
+    const failureReason = cleanStr(d.failure_reason || '', 500);
+    if (reference && status) {
+      db.prepare('UPDATE payments SET status = ?, failure_reason = ?, updated_at = ? WHERE reference = ?')
+        .run(status, failureReason, new Date().toISOString(), reference);
+    }
+    return sendJson(res, 200, { ok: true });
+  }
+
+  // 6. Admin Snippe Health Check (masked key only)
+  if (req.method === 'GET' && pathname === '/api/admin/payments/snippe-health') {
+    const admin = getSessionAdmin(db, req);
+    if (!admin) return sendJson(res, 401, { ok: false, error: 'Authentication required.' });
+
+    const key = getSnippeKey();
+    if (!key) {
+      return sendJson(res, 200, {
+        ok: true,
+        configured: false,
+        masked_key: '',
+        livemode: false,
+        total_snippe_payments: 0,
+        error: 'SNIPPE_API_KEY is not set in environment.'
+      });
+    }
+
+    try {
+      const check = await snippeFetch('/v1/payments?limit=1', { method: 'GET' });
+      const items = check.json?.data?.items || [];
+      const total = Number(check.json?.data?.total || 0);
+      const livemode = items[0] ? Boolean(items[0].livemode) : true;
+      logAudit(db, {
+        admin,
+        action: 'HEALTH_CHECK',
+        entityType: 'payments',
+        summary: `Verified Snippe API connectivity (HTTP ${check.status})`
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        configured: true,
+        connected: check.ok,
+        status_code: check.status,
+        masked_key: maskKey(key),
+        livemode,
+        total_snippe_payments: total
+      });
+    } catch (err) {
+      return sendJson(res, 200, {
+        ok: true,
+        configured: true,
+        connected: false,
+        masked_key: maskKey(key),
+        error: err.message
+      });
+    }
+  }
+
+  return false;
+}
+
+module.exports = { handlePaymentRoutes };

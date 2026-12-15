@@ -69,6 +69,8 @@ function formatRowsAsHtml(collection, rows) {
         return `<div class="jnology-inquiry" data-id="${r.id}">\n  <h4>${escapeHtml(r.name)} (${escapeHtml(r.email)}) — ${escapeHtml(r.service)}</h4>\n  <p>${escapeHtml(r.message)}</p>\n  <small>Status: ${escapeHtml(r.status)} | Created: ${escapeHtml(r.created_at)}</small>\n</div>`;
       case 'help_articles':
         return `<details class="jnology-help" data-id="${r.id}">\n  <summary>[${escapeHtml(r.code)}] ${escapeHtml(r.question)}</summary>\n  <p>${escapeHtml(r.answer)}</p>\n</details>`;
+      case 'payments':
+        return `<div class="jnology-payment" data-id="${r.id}">\n  <strong>${escapeHtml(r.reference)}</strong> — ${escapeHtml(r.currency)} ${Number(r.amount || 0).toLocaleString()} (${escapeHtml(r.provider)}) [${escapeHtml(r.status)}]\n</div>`;
       default:
         return `<pre>${escapeHtml(JSON.stringify(r, null, 2))}</pre>`;
     }
@@ -337,6 +339,32 @@ const COLLECTIONS = {
       };
     },
     bulkPatchFields: ['is_visible', 'audience']
+  },
+  payments: {
+    table: 'payments',
+    orderBy: 'id DESC',
+    searchCols: ['reference', 'provider', 'purpose', 'phone', 'customer_name', 'customer_email', 'status'],
+    hydrate: (r) => r,
+    buildRecord: (body, existing) => {
+      const reference = cleanStr(body.reference ?? existing?.reference, 120);
+      const amount = cleanInt(body.amount ?? existing?.amount, 500, 500, 50000000);
+      if (!reference) throw Object.assign(new Error('Payment reference is required.'), { statusCode: 400 });
+      return {
+        reference,
+        idempotency_key: cleanStr(body.idempotency_key ?? existing?.idempotency_key, 120),
+        provider: cleanStr(body.provider ?? existing?.provider, 40, 'mixx_by_yas'),
+        purpose: cleanStr(body.purpose ?? existing?.purpose, 140, 'Advance / Support Payment'),
+        amount,
+        currency: 'TZS',
+        phone: cleanStr(body.phone ?? existing?.phone, 30),
+        customer_name: cleanStr(body.customer_name ?? existing?.customer_name, 120),
+        customer_email: cleanStr(body.customer_email ?? existing?.customer_email, 160),
+        status: cleanStr(body.status ?? existing?.status, 40, 'pending').toLowerCase(),
+        failure_reason: cleanStr(body.failure_reason ?? existing?.failure_reason, 500),
+        livemode: cleanBoolInt(body.livemode ?? existing?.livemode, 1)
+      };
+    },
+    bulkPatchFields: ['status']
   }
 };
 

@@ -250,6 +250,24 @@ function createSchema(db) {
       ip TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reference TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL DEFAULT '',
+      provider TEXT NOT NULL DEFAULT 'mixx_by_yas',
+      purpose TEXT NOT NULL DEFAULT 'Advance / Support Payment',
+      amount INTEGER NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'TZS',
+      phone TEXT NOT NULL DEFAULT '',
+      customer_name TEXT NOT NULL DEFAULT '',
+      customer_email TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      failure_reason TEXT NOT NULL DEFAULT '',
+      livemode INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 }
 
@@ -351,9 +369,9 @@ function seedIfEmpty(db) {
         ]
       },
       contact: {
-        phone_display: 'Configure +255 number',
-        whatsapp_label: 'WhatsApp chat (pending)',
-        whatsapp_url: '',
+        phone_display: '+255 673 374 041 (0673374041)',
+        whatsapp_label: 'WhatsApp: 0673 374 041',
+        whatsapp_url: 'https://wa.me/255673374041',
         email: 'jnology3@gmail.com',
         location_title: 'JNOLOGY — Software & Systems',
         location_sub: 'East Africa Community · Tanzania',

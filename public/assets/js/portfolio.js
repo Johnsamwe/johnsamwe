@@ -220,7 +220,11 @@
 
     // Contact
     setText('contact-tagline', brand.tagline || 'AFRICAN ROOTS · GLOBAL TECHNOLOGY · DIGITAL FUTURE');
-    setText('contact-phone-display', contact.phone_display);
+    const phoneEl = document.getElementById('contact-phone-display');
+    if (phoneEl) {
+      phoneEl.textContent = contact.phone_display || '+255 673 374 041 (0673374041)';
+      if (phoneEl.tagName === 'A') phoneEl.setAttribute('href', 'tel:+255673374041');
+    }
     const waLink = document.getElementById('contact-whatsapp-link');
     if (waLink) {
       waLink.textContent = contact.whatsapp_label || 'WhatsApp chat (pending)';
@@ -717,9 +721,192 @@
     });
     setText('currency-label', activeCurrency === 'USD' ? 'USD (United States Dollars)' : 'TZS (Tanzanian Shillings)');
     setText('form-currency-hint', activeCurrency);
+    renderBudgetSuggestionChips();
     if (siteState && Array.isArray(siteState.engagements)) {
       renderEngagements(siteState.engagements);
     }
+  }
+
+  function renderBudgetSuggestionChips() {
+    const wrap = document.getElementById('budget-range-chips');
+    const input = document.getElementById('field-budget');
+    if (!wrap) return;
+    const ranges = activeCurrency === 'USD'
+      ? ['USD 150 – 400 (Starter)', 'USD 400 – 1,200 (Business)', 'USD 1,200 – 3,000 (Full System)', 'USD 3,000+ (Enterprise)']
+      : ['TZS 350,000 – 800,000 (Starter)', 'TZS 800,000 – 2,500,000 (Business)', 'TZS 2,500,000 – 6,000,000 (Full System)', 'TZS 6,000,000+ (Enterprise)'];
+    wrap.innerHTML = ranges.map((r) => `
+      <button type="button" data-budget-val="${esc(r)}" class="budget-chip px-2.5 py-1 rounded-sm bg-dark-surface border border-dark-border font-mono text-[11px] text-on-dark-surface hover:border-tanzania-green hover:text-tanzania-green transition-colors">${esc(r)}</button>
+    `).join('');
+    wrap.querySelectorAll('.budget-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (input) input.value = btn.getAttribute('data-budget-val') || '';
+        wrap.querySelectorAll('.budget-chip').forEach((b) => b.classList.remove('border-tanzania-green', 'text-tanzania-green'));
+        btn.classList.add('border-tanzania-green', 'text-tanzania-green');
+      });
+    });
+  }
+
+  function downloadContactVCard() {
+    const contact = (siteState && siteState.settings && siteState.settings.contact) || {};
+    const idCard = (siteState && siteState.settings && siteState.settings.identity_card) || {};
+    const fullName = idCard.full_name || 'John Samweli Semkuruto';
+    const email = contact.email || 'jnology3@gmail.com';
+    const vcf = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      `FN:${fullName} - JNOLOGY`,
+      'N:Semkuruto;John;Samweli;;',
+      'ORG:JNOLOGY',
+      `TITLE:${idCard.role_title || 'Independent Technology Professional'}`,
+      'TEL;TYPE=CELL,VOICE:+255673374041',
+      'TEL;TYPE=CELL,WHATSAPP:0673374041',
+      `EMAIL;TYPE=WORK:${email}`,
+      'ADR;TYPE=WORK:;;East Africa Community;;Tanzania;;TZ',
+      'NOTE:Software Development, System Design, Business Systems & IT Solutions (0673374041)',
+      'END:VCARD'
+    ].join('\r\n');
+    const blob = new Blob([vcf], { type: 'text/vcard;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'John_Samweli_Semkuruto_JNOLOGY.vcf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    trackEvent('contact_card_download', '0673374041');
+  }
+
+  let selectedPayProvider = 'mixx_by_yas';
+  let activePayReference = '';
+  let payPollTimer = null;
+
+  const PROVIDER_NAMES = {
+    mixx_by_yas: 'Tigo / Mixx by Yas',
+    airtel_money: 'Airtel Money',
+    halopesa: 'Halotel / Halopesa',
+    mpesa: 'Vodacom M-Pesa'
+  };
+
+  function setPayProvider(providerId) {
+    if (!PROVIDER_NAMES[providerId]) return;
+    selectedPayProvider = providerId;
+    document.querySelectorAll('.pay-provider-card').forEach((card) => {
+      if (card.getAttribute('data-provider') === providerId) {
+        card.classList.remove('border', 'border-dark-border');
+        card.classList.add('border-2', 'border-tanzania-green');
+      } else {
+        card.classList.remove('border-2', 'border-tanzania-green');
+        card.classList.add('border', 'border-dark-border');
+      }
+    });
+    setText('pay-network-detected', PROVIDER_NAMES[providerId]);
+  }
+
+  function detectProviderFromPhone(rawPhone) {
+    let digits = String(rawPhone || '').replace(/[^\d]/g, '');
+    if (digits.startsWith('255')) digits = '0' + digits.slice(3);
+    if (digits.length < 3) return;
+    const p3 = digits.slice(0, 3);
+    if (['065', '067', '071'].includes(p3)) setPayProvider('mixx_by_yas');
+    else if (['068', '069', '078'].includes(p3)) setPayProvider('airtel_money');
+    else if (p3 === '062') setPayProvider('halopesa');
+    else if (['074', '075', '076'].includes(p3)) setPayProvider('mpesa');
+  }
+
+  function updatePayStatusBox(status, msg, ref = '', showActions = false) {
+    const box = document.getElementById('pay-status-box');
+    const badge = document.getElementById('pay-status-badge');
+    const msgEl = document.getElementById('pay-status-msg');
+    const refEl = document.getElementById('pay-ref-text');
+    const actRow = document.getElementById('pay-action-row');
+    if (!box || !badge || !msgEl) return;
+
+    const st = String(status || 'pending').toLowerCase();
+    badge.textContent = st.toUpperCase();
+    if (st === 'completed') {
+      badge.className = 'px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase bg-tanzania-green text-on-tanzania-green font-bold';
+      box.className = 'p-3.5 rounded-md bg-midnight-black border border-tanzania-green text-sm flex flex-col gap-2';
+    } else if (st === 'failed' || st === 'voided' || st === 'expired' || st === 'error') {
+      badge.className = 'px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase bg-error text-white font-bold';
+      box.className = 'p-3.5 rounded-md bg-midnight-black border border-error text-sm flex flex-col gap-2';
+    } else {
+      badge.className = 'px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase bg-tanzania-gold/20 text-tanzania-gold font-bold';
+      box.className = 'p-3.5 rounded-md bg-midnight-black border border-tanzania-gold/60 text-sm flex flex-col gap-2';
+    }
+
+    msgEl.textContent = msg;
+    if (refEl) refEl.textContent = ref ? `REF: ${ref}` : '';
+    if (actRow) {
+      if (showActions && ref) actRow.removeAttribute('hidden');
+      else actRow.setAttribute('hidden', '');
+    }
+    box.removeAttribute('hidden');
+  }
+
+  function stopPayPolling() {
+    if (payPollTimer) {
+      clearInterval(payPollTimer);
+      payPollTimer = null;
+    }
+  }
+
+  async function checkPaymentStatusOnce() {
+    if (!activePayReference) return;
+    try {
+      const resp = await fetch(`api/public/payments/${encodeURIComponent(activePayReference)}/status`, { cache: 'no-store' });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) return;
+
+      if (data.status === 'completed') {
+        stopPayPolling();
+        updatePayStatusBox(
+          'completed',
+          `Payment of ${data.display_amount || ('TZS ' + data.amount)} confirmed! Thank you — your receipt has been logged under reference ${data.reference}.`,
+          data.reference,
+          false
+        );
+      } else if (data.status === 'failed' || data.status === 'voided' || data.status === 'expired') {
+        stopPayPolling();
+        updatePayStatusBox(
+          data.status,
+          data.failure_reason || `Payment ${data.status}. You can resend the USSD prompt or try again.`,
+          data.reference,
+          true
+        );
+      }
+    } catch {
+      // Keep polling silently
+    }
+  }
+
+  function openPaymentModal({ amount, purpose } = {}) {
+    const modal = document.getElementById('payment-modal');
+    if (!modal) return;
+    stopPayPolling();
+    activePayReference = '';
+    document.getElementById('pay-status-box')?.setAttribute('hidden', '');
+
+    const amtInput = document.getElementById('pay-amount');
+    const purpSelect = document.getElementById('pay-purpose');
+    if (amtInput && amount) amtInput.value = String(amount);
+    if (purpSelect && purpose) {
+      const match = Array.from(purpSelect.options).find((o) => o.value === purpose);
+      if (match) purpSelect.value = purpose;
+    }
+
+    // Pre-fill customer info from main inquiry form if already entered
+    const fName = document.getElementById('field-name')?.value.trim();
+    const fEmail = document.getElementById('field-email')?.value.trim();
+    const fPhone = document.getElementById('field-phone')?.value.trim();
+    if (fName && !document.getElementById('pay-name').value) document.getElementById('pay-name').value = fName;
+    if (fEmail && !document.getElementById('pay-email').value) document.getElementById('pay-email').value = fEmail;
+    if (fPhone && !document.getElementById('pay-phone').value) {
+      document.getElementById('pay-phone').value = fPhone;
+      detectProviderFromPhone(fPhone);
+    }
+
+    modal.removeAttribute('hidden');
   }
 
   function wireStaticControls() {
@@ -756,6 +943,191 @@
       lightboxClose.addEventListener('click', () => lightbox.setAttribute('hidden', ''));
       lightbox.addEventListener('click', (e) => {
         if (e.target === lightbox) lightbox.setAttribute('hidden', '');
+      });
+    }
+
+    // Download Contact Card (.vcf with 0673374041)
+    document.getElementById('download-vcard-btn')?.addEventListener('click', downloadContactVCard);
+
+    // Floating Back-to-Top Scroll Progress Button
+    const backTopBtn = document.getElementById('floating-back-top');
+    const backTopRing = document.getElementById('back-top-ring');
+    if (backTopBtn) {
+      const circumference = 94.25;
+      const onScroll = () => {
+        const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = Math.min(1, Math.max(0, scrollTop / maxScroll));
+        if (backTopRing) {
+          backTopRing.style.strokeDashoffset = String((circumference * (1 - pct)).toFixed(2));
+        }
+        if (scrollTop > 240) backTopBtn.removeAttribute('hidden');
+        else backTopBtn.setAttribute('hidden', '');
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+      backTopBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    // Service Suggestion Chips
+    document.querySelectorAll('.svc-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const svc = chip.getAttribute('data-suggest-service');
+        const sel = document.getElementById('field-service');
+        if (sel && svc) {
+          const match = Array.from(sel.options).find((o) => o.value.toLowerCase() === svc.toLowerCase());
+          if (match) sel.value = match.value;
+          else sel.value = svc;
+        }
+        document.querySelectorAll('.svc-chip').forEach((c) => c.classList.remove('border-tanzania-green', 'text-tanzania-green'));
+        chip.classList.add('border-tanzania-green', 'text-tanzania-green');
+      });
+    });
+
+    // Interactive Budget Touch / Focus Panel
+    renderBudgetSuggestionChips();
+    const budgetInput = document.getElementById('field-budget');
+    const budgetPanel = document.getElementById('budget-assist-panel');
+    const budgetToggle = document.getElementById('toggle-budget-assist');
+    const openBudgetPanel = () => budgetPanel?.removeAttribute('hidden');
+    if (budgetInput && budgetPanel) {
+      budgetInput.addEventListener('focus', openBudgetPanel);
+      budgetInput.addEventListener('click', openBudgetPanel);
+      budgetInput.addEventListener('touchstart', openBudgetPanel, { passive: true });
+    }
+    if (budgetToggle && budgetPanel) {
+      budgetToggle.addEventListener('click', () => {
+        if (budgetPanel.hasAttribute('hidden')) budgetPanel.removeAttribute('hidden');
+        else budgetPanel.setAttribute('hidden', '');
+      });
+    }
+
+    document.querySelectorAll('.quick-pay-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        openPaymentModal({
+          amount: chip.getAttribute('data-quick-pay'),
+          purpose: chip.getAttribute('data-quick-purpose')
+        });
+      });
+    });
+    document.getElementById('open-payment-from-budget')?.addEventListener('click', () => openPaymentModal());
+    document.getElementById('open-payment-inline-btn')?.addEventListener('click', () => openPaymentModal());
+
+    // Payment Modal Wiring
+    const payModal = document.getElementById('payment-modal');
+    const payClose = document.getElementById('payment-modal-close');
+    if (payModal && payClose) {
+      payClose.addEventListener('click', () => {
+        stopPayPolling();
+        payModal.setAttribute('hidden', '');
+      });
+      payModal.addEventListener('click', (e) => {
+        if (e.target === payModal) {
+          stopPayPolling();
+          payModal.setAttribute('hidden', '');
+        }
+      });
+    }
+
+    document.querySelectorAll('.pay-provider-card').forEach((card) => {
+      card.addEventListener('click', () => setPayProvider(card.getAttribute('data-provider')));
+    });
+
+    document.querySelectorAll('.pay-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const amt = btn.getAttribute('data-pay-preset');
+        const amtEl = document.getElementById('pay-amount');
+        if (amtEl && amt) amtEl.value = amt;
+      });
+    });
+
+    document.getElementById('pay-phone')?.addEventListener('input', (e) => {
+      detectProviderFromPhone(e.target.value);
+    });
+
+    document.getElementById('pay-check-btn')?.addEventListener('click', checkPaymentStatusOnce);
+
+    document.getElementById('pay-resend-btn')?.addEventListener('click', async () => {
+      if (!activePayReference) return;
+      try {
+        const resp = await fetch(`api/public/payments/${encodeURIComponent(activePayReference)}/push`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}'
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error(data.error || 'Could not resend USSD prompt.');
+        updatePayStatusBox('pending', data.message || 'USSD prompt re-sent to your phone.', activePayReference, true);
+      } catch (err) {
+        updatePayStatusBox('error', err.message, activePayReference, true);
+      }
+    });
+
+    const payForm = document.getElementById('payment-form');
+    const paySubmitBtn = document.getElementById('pay-submit-btn');
+    if (payForm) {
+      payForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        stopPayPolling();
+
+        const amount = Number.parseInt(document.getElementById('pay-amount').value || '0', 10);
+        const phone = document.getElementById('pay-phone').value.trim();
+        const name = document.getElementById('pay-name').value.trim();
+        const email = document.getElementById('pay-email').value.trim();
+        const purpose = document.getElementById('pay-purpose').value;
+        const service = document.getElementById('field-service')?.value || '';
+
+        if (isStaticMode) {
+          updatePayStatusBox(
+            'pending',
+            `Instant USSD push requires the live Node.js server. On static GitHub Pages, please send TZS ${amount.toLocaleString('en-US')} directly via ${PROVIDER_NAMES[selectedPayProvider]} to 0673 374 041 (John Samweli Semkuruto) or open the live Render server link.`,
+            '',
+            false
+          );
+          return;
+        }
+
+        if (paySubmitBtn) paySubmitBtn.disabled = true;
+        updatePayStatusBox('pending', 'Sending secure USSD payment prompt to your phone...', '', false);
+
+        try {
+          const resp = await fetch('api/public/payments/initiate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              provider: selectedPayProvider,
+              purpose,
+              amount,
+              phone,
+              name,
+              email,
+              service
+            })
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.ok) {
+            throw new Error(data.error || 'Could not initiate Mobile Money payment.');
+          }
+          activePayReference = data.reference;
+          updatePayStatusBox(data.status || 'pending', data.message, data.reference, true);
+          trackEvent('payment_initiated', `${selectedPayProvider}:${amount}`);
+
+          let attempts = 0;
+          payPollTimer = setInterval(() => {
+            attempts += 1;
+            if (attempts > 45) {
+              stopPayPolling();
+              return;
+            }
+            checkPaymentStatusOnce();
+          }, 4000);
+        } catch (err) {
+          updatePayStatusBox('error', err.message || 'Payment initiation failed.', '', false);
+        } finally {
+          if (paySubmitBtn) paySubmitBtn.disabled = false;
+        }
       });
     }
 

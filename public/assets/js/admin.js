@@ -29,6 +29,7 @@
     engagements: { title: 'Pricing & Engagements', sub: 'Manage engagement models and TZS / USD indicative pricing' },
     skills: { title: 'Skills & Technical Stack', sub: 'Edit skill categories, descriptions, and technology tags' },
     inquiries: { title: 'Client Inquiries', sub: 'Track leads, update statuses, add internal notes, or export' },
+    payments: { title: 'Mobile Money Payments', sub: 'Monitor Snippe instant TZS deposits, donations, and gateway health' },
     code_snippets: { title: 'Selected Code & Injections', sub: 'Manage <head>/<body> injections and reusable portfolio code' },
     media: { title: 'Media Library', sub: 'Upload screenshots and portraits directly to server storage' },
     help_articles: { title: 'Help & FAQ Data', sub: 'Manage public FAQ drawer and admin help center articles' },
@@ -244,6 +245,30 @@
         { name: 'answer', label: 'Detailed Answer / Guide', type: 'textarea', required: true },
         { name: 'sort_order', label: 'Sort Order', type: 'number', default: 1 },
         { name: 'is_visible', label: 'Published', type: 'checkbox', default: true }
+      ]
+    },
+    payments: {
+      singular: 'Payment',
+      noCreate: true,
+      columns: [
+        { key: 'reference', label: 'Reference', mono: true },
+        { key: 'customer_name', label: 'Payer', bold: true },
+        { key: 'phone', label: 'Phone', mono: true },
+        { key: 'provider', label: 'Network', mono: true },
+        { key: 'amount', label: 'Amount (TZS)', mono: true },
+        { key: 'status', label: 'Status', type: 'inq_status' },
+        { key: 'created_at', label: 'Date', type: 'date' }
+      ],
+      fields: [
+        { name: 'reference', label: 'Reference', required: true },
+        { name: 'provider', label: 'Provider', type: 'select', options: ['mixx_by_yas', 'airtel_money', 'halopesa', 'mpesa'] },
+        { name: 'purpose', label: 'Purpose' },
+        { name: 'amount', label: 'Amount (TZS)', type: 'number', required: true },
+        { name: 'phone', label: 'Phone' },
+        { name: 'customer_name', label: 'Customer Name' },
+        { name: 'customer_email', label: 'Customer Email' },
+        { name: 'status', label: 'Status', type: 'select', options: ['pending', 'completed', 'failed', 'voided', 'expired'] },
+        { name: 'failure_reason', label: 'Failure Reason / Notes', type: 'textarea' }
       ]
     }
   };
@@ -1143,7 +1168,14 @@
           : `<span class="px-2 py-0.5 rounded-sm bg-midnight-black border border-dark-border text-dark-muted font-mono text-[11px]">NO</span>`;
       }
       if (col.type === 'inq_status') {
-        const cls = val === 'new' ? 'bg-tanzania-green text-on-tanzania-green font-bold' : val === 'replied' ? 'bg-ocean-blue/20 text-ocean-blue' : 'bg-midnight-black border border-dark-border text-dark-muted';
+        const st = String(val || '').toLowerCase();
+        const cls = (st === 'new' || st === 'completed')
+          ? 'bg-tanzania-green text-on-tanzania-green font-bold'
+          : (st === 'replied' || st === 'pending')
+            ? 'bg-ocean-blue/20 text-ocean-blue'
+            : (st === 'failed' || st === 'voided' || st === 'expired')
+              ? 'bg-error/20 text-red-200 border border-error'
+              : 'bg-midnight-black border border-dark-border text-dark-muted';
         return `<span class="px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase ${cls}">${esc(val)}</span>`;
       }
       if (col.type === 'date') {
@@ -1152,8 +1184,30 @@
       return `<span class="${col.mono ? 'font-mono text-xs' : 'text-sm'} ${col.bold ? 'font-semibold text-white' : ''}">${esc(val)}</span>`;
     };
 
+    let gatewayBannerHtml = '';
+    if (colName === 'payments' && !isStaticMode) {
+      try {
+        const gw = await api('/api/admin/payments/snippe-health');
+        gatewayBannerHtml = `
+          <div class="bg-dark-surface border ${gw.connected ? 'border-tanzania-green/60' : 'border-error/60'} rounded-md p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="w-2.5 h-2.5 rounded-full ${gw.connected ? 'bg-tanzania-green' : 'bg-error'}"></span>
+              <div>
+                <div class="font-display font-bold text-sm">Snippe Mobile Money Gateway ${gw.connected ? 'Connected' : 'Not Connected'}</div>
+                <div class="font-mono text-xs text-dark-muted">Key: ${esc(gw.masked_key || 'Not set')} · Mode: ${gw.livemode ? 'LIVE' : 'TEST'} · Snippe Total Tx: ${Number(gw.total_snippe_payments || 0)}</div>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] text-tanzania-gold">Yas · Airtel · Halotel · Vodacom</span>
+          </div>
+        `;
+      } catch {
+        gatewayBannerHtml = '';
+      }
+    }
+
     container.innerHTML = `
       <div class="flex flex-col gap-4">
+        ${gatewayBannerHtml}
         <!-- Toolbar -->
         <div class="bg-dark-surface border border-dark-border rounded-md p-4 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">

@@ -1,12 +1,35 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+
+// Zero-dependency .env loader (never overrides already-set environment variables)
+(function loadDotEnv() {
+  const envPath = path.join(__dirname, '.env');
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let val = trimmed.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (key && process.env[key] === undefined) {
+      process.env[key] = val;
+    }
+  }
+})();
+
 const { initDatabase } = require('./src/db');
 const { isSameOrigin } = require('./src/auth');
 const { recordHttpMetric, recordTraffic } = require('./src/telemetry');
 const { handlePublicRoutes } = require('./src/routes/public');
 const { handleAuthRoutes } = require('./src/routes/auth');
 const { handleAdminRoutes } = require('./src/routes/admin');
+const { handlePaymentRoutes } = require('./src/routes/payments');
 
 const PORT = Number.parseInt(process.env.PORT || '3000', 10) || 3000;
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
@@ -110,8 +133,17 @@ const server = http.createServer(async (req, res) => {
 
     // API Routing
     if (pathname.startsWith('/api/')) {
-      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !isSameOrigin(req)) {
+      if (
+        ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+        pathname !== '/api/public/payments/webhook' &&
+        !isSameOrigin(req)
+      ) {
         return sendJson(res, 403, { ok: false, error: 'Cross-origin mutation blocked.' });
+      }
+
+      if (pathname.startsWith('/api/public/payments/') || pathname === '/api/admin/payments/snippe-health') {
+        const handled = await handlePaymentRoutes(req, res, pathname, { db, sendJson });
+        if (handled !== false) return;
       }
 
       if (pathname.startsWith('/api/public/')) {

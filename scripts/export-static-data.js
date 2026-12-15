@@ -47,6 +47,7 @@ const snapshot = {
   engagements,
   skills,
   inquiries: [],
+  payments: [],
   code_snippets,
   help_articles,
   audit_logs: []

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generated_at": "2026-12-15T21:18:07.198Z",
+  "generated_at": "2026-12-15T22:24:07.214Z",
   "settings": {
     "brand": {
       "name": "JNOLOGY",
@@ -109,9 +109,9 @@
       ]
     },
     "contact": {
-      "phone_display": "Configure +255 number",
-      "whatsapp_label": "WhatsApp chat (pending)",
-      "whatsapp_url": "",
+      "phone_display": "+255 673 374 041 (0673374041)",
+      "whatsapp_label": "WhatsApp: 0673 374 041",
+      "whatsapp_url": "https://wa.me/255673374041",
       "email": "jnology3@gmail.com",
       "location_title": "JNOLOGY — Software & Systems",
       "location_sub": "East Africa Community · Tanzania",
@@ -777,6 +777,7 @@
     }
   ],
   "inquiries": [],
+  "payments": [],
   "code_snippets": [
     {
       "id": 1,
