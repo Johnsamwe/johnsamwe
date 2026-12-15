@@ -10,6 +10,12 @@
   let codeModalFormat = 'json';
   let currentSettings = {};
   let activeSettingsTab = 'hero';
+  let isStaticMode = false;
+  let staticDb = null;
+  let staticDirty = false;
+  let ghAuth = { repo: 'Johnsamwe/johnsamwe', branch: 'main', token: '' };
+  const STATIC_STORAGE_KEY = 'jnology_static_db_v1';
+  const GH_SESSION_KEY = 'jnology_gh_session_v1';
 
   const VIEW_META = {
     overview: { title: 'Server & Overview', sub: 'Live Node.js telemetry, database health, and quick control' },
@@ -267,8 +273,391 @@
     setTimeout(() => el.remove(), 4500);
   }
 
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  function saveStaticDb(dirty = true) {
+    if (!staticDb) return;
+    staticDb.generated_at = new Date().toISOString();
+    localStorage.setItem(STATIC_STORAGE_KEY, JSON.stringify(staticDb));
+    if (dirty) {
+      staticDirty = true;
+      const pubBtn = document.getElementById('publish-github-btn');
+      if (pubBtn && ghAuth.token) {
+        pubBtn.classList.add('ring-2', 'ring-tanzania-gold');
+      }
+    }
+  }
+
+  async function ensureStaticDb() {
+    if (staticDb) return staticDb;
+    const saved = localStorage.getItem(STATIC_STORAGE_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.settings) {
+          staticDb = parsed;
+          return staticDb;
+        }
+      } catch {
+        // Fallback to fetch
+      }
+    }
+    const resp = await fetch('data/site-data.json', { cache: 'no-store' });
+    if (!resp.ok) throw new Error('Could not load data/site-data.json');
+    staticDb = await resp.json();
+    if (!Array.isArray(staticDb.audit_logs)) staticDb.audit_logs = [];
+    if (!Array.isArray(staticDb.inquiries)) staticDb.inquiries = [];
+    if (!Array.isArray(staticDb.media_files)) staticDb.media_files = [];
+    saveStaticDb(false);
+    return staticDb;
+  }
+
+  function recordStaticAudit(action, entityType, entityId, summary) {
+    if (!staticDb) return;
+    if (!Array.isArray(staticDb.audit_logs)) staticDb.audit_logs = [];
+    staticDb.audit_logs.unshift({
+      id: Date.now(),
+      admin_name: ghAuth.token ? `GitHub (${ghAuth.repo})` : 'Draft Admin',
+      action,
+      entity_type: entityType,
+      entity_id: String(entityId || ''),
+      summary,
+      ip: 'static-browser',
+      created_at: new Date().toISOString()
+    });
+    if (staticDb.audit_logs.length > 150) staticDb.audit_logs.length = 150;
+  }
+
+  function staticFormatCode(colName, rows, fmt) {
+    if (fmt === 'sql') {
+      if (!rows.length) return `-- No rows selected for ${colName}`;
+      const sqlLit = (v) => (v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
+      const cols = Object.keys(rows[0]);
+      return `-- JNOLOGY SQL Export for ${colName} (${rows.length} rows)\n` +
+        rows.map((r) => `INSERT INTO ${colName} (${cols.join(', ')}) VALUES (${cols.map((c) => sqlLit(r[c])).join(', ')});`).join('\n');
+    }
+    if (fmt === 'html') {
+      const head = `<!-- JNOLOGY Export: ${colName} (${rows.length} record(s)) -->\n`;
+      if (colName === 'code_snippets') {
+        return head + rows.map((r) => `<!-- [${r.id}] ${esc(r.title)} -->\n${r.code || ''}`).join('\n\n');
+      }
+      return head + rows.map((r) => `<article data-collection="${esc(colName)}" data-id="${r.id}">\n  <h3>${esc(r.title || r.dir_name || r.client_name || r.question || r.name || '')}</h3>\n  <p>${esc(r.description || r.summary || r.quote || r.answer || r.message || '')}</p>\n</article>`).join('\n\n');
+    }
+    return JSON.stringify(rows, null, 2);
+  }
+
+  async function publishToGitHub() {
+    if (!ghAuth.token) {
+      toast('Draft Mode: Connect a GitHub PAT or use Backup & Restore -> Download JSON.', 'info');
+      return;
+    }
+    const dbObj = await ensureStaticDb();
+    const apiBase = `https://api.github.com/repos/${ghAuth.repo}/contents/public/data/site-data.json`;
+    const headers = {
+      Authorization: `Bearer ${ghAuth.token}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+
+    let sha = undefined;
+    const getResp = await fetch(`${apiBase}?ref=${encodeURIComponent(ghAuth.branch)}`, { headers });
+    if (getResp.ok) {
+      const meta = await getResp.json();
+      sha = meta.sha;
+    } else if (getResp.status !== 404) {
+      const errData = await getResp.json().catch(() => ({}));
+      throw new Error(errData.message || `GitHub fetch failed (${getResp.status})`);
+    }
+
+    const contentStr = JSON.stringify(dbObj, null, 2);
+    const putResp = await fetch(apiBase, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        message: `Update JNOLOGY portfolio data (${new Date().toISOString()})`,
+        content: utf8ToBase64(contentStr),
+        branch: ghAuth.branch,
+        ...(sha ? { sha } : {})
+      })
+    });
+    const putData = await putResp.json().catch(() => ({}));
+    if (!putResp.ok) {
+      throw new Error(putData.message || `GitHub publish failed (${putResp.status})`);
+    }
+
+    staticDirty = false;
+    document.getElementById('publish-github-btn')?.classList.remove('ring-2', 'ring-tanzania-gold');
+    recordStaticAudit('PUBLISH', 'github_pages', putData.commit?.sha?.slice(0, 7) || 'main', `Published public/data/site-data.json to ${ghAuth.repo}@${ghAuth.branch}`);
+    saveStaticDb(false);
+    toast('Published to GitHub! Pages will redeploy in ~30 seconds.');
+  }
+
+  async function staticApi(url, opts = {}) {
+    const method = String(opts.method || 'GET').toUpperCase();
+    const body = opts.body ? JSON.parse(opts.body) : {};
+    const parsedUrl = new URL(url, window.location.origin);
+    const pathname = parsedUrl.pathname;
+    const dbObj = await ensureStaticDb();
+
+    if (pathname === '/api/auth/logout') return { ok: true };
+    if (pathname === '/api/auth/password') throw new Error('Password management applies to Node.js Server Mode. In GitHub Pages mode, revoke or rotate your GitHub PAT in GitHub Settings.');
+
+    if (pathname === '/api/admin/monitor') {
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(dbObj)).length;
+      const days = [];
+      for (let i = 13; i >= 0; i -= 1) {
+        days.push({ day: new Date(Date.now() - i * 86400000).toISOString().slice(0, 10), views: 0, uniques: 0, inquiries: 0 });
+      }
+      return {
+        ok: true,
+        server: {
+          status: 'static-pages',
+          nodeVersion: ghAuth.token ? `GitHub (${ghAuth.repo})` : 'Static Draft Mode',
+          platform: 'GitHub Pages Static',
+          hostname: window.location.hostname || 'localhost',
+          pid: 'STATIC',
+          uptimeSeconds: 0,
+          startedAt: dbObj.generated_at || new Date().toISOString(),
+          totalRequests: 0,
+          apiRequests: 0,
+          error4xx: 0,
+          error5xx: 0,
+          latency: { avgMs: 0, p95Ms: 0, maxMs: 0 },
+          memory: { rssMb: 0, heapUsedMb: 0, heapTotalMb: 0 },
+          dbSizeBytes: jsonBytes
+        },
+        traffic: {
+          viewsTotal: 0,
+          viewsToday: 0,
+          uniqueVisitorsTotal: 0,
+          uniqueVisitorsToday: 0,
+          dailySeries: days,
+          deviceBreakdown: [{ device: 'Static Host (Use GA/GoatCounter snippet for traffic)', count: 1 }],
+          topTargets: [],
+          recentRequests: []
+        },
+        counts: {
+          services: (dbObj.services || []).length,
+          case_studies: (dbObj.case_studies || []).length,
+          verifications: (dbObj.verifications || []).length,
+          directory_entries: (dbObj.directory_entries || []).length,
+          engagements: (dbObj.engagements || []).length,
+          skills: (dbObj.skills || []).length,
+          inquiries: (dbObj.inquiries || []).length,
+          unread_inquiries: (dbObj.inquiries || []).filter((x) => x.status === 'new').length,
+          code_snippets: (dbObj.code_snippets || []).length,
+          active_snippets: (dbObj.code_snippets || []).filter((x) => Number(x.is_active) === 1 && x.inject_location !== 'none').length,
+          help_articles: (dbObj.help_articles || []).length,
+          media_files: (dbObj.media_files || []).length,
+          admins: 1,
+          active_sessions: 1
+        },
+        recentAudit: (dbObj.audit_logs || []).slice(0, 12),
+        recentInquiries: (dbObj.inquiries || []).slice(0, 6)
+      };
+    }
+
+    if (pathname === '/api/admin/audit') {
+      if (method === 'GET') return { ok: true, items: dbObj.audit_logs || [] };
+      if (method === 'DELETE') {
+        dbObj.audit_logs = [];
+        recordStaticAudit('CLEAR', 'audit_logs', '', 'Cleared local audit history');
+        saveStaticDb();
+        return { ok: true };
+      }
+    }
+
+    if (pathname === '/api/admin/settings' && method === 'GET') {
+      return { ok: true, settings: dbObj.settings || {} };
+    }
+
+    const sMatch = /^\/api\/admin\/settings\/([a-z_]+)$/.exec(pathname);
+    if (sMatch && method === 'PUT') {
+      const grp = sMatch[1];
+      dbObj.settings[grp] = { ...(dbObj.settings[grp] || {}), ...body };
+      recordStaticAudit('UPDATE', 'site_settings', grp, `Updated settings "${grp}"`);
+      saveStaticDb();
+      return { ok: true, group: grp, value: dbObj.settings[grp] };
+    }
+
+    if (pathname === '/api/admin/media' && method === 'GET') {
+      return { ok: true, items: dbObj.media_files || [] };
+    }
+
+    if (pathname === '/api/admin/upload' && method === 'POST') {
+      const filename = String(body.filename || 'image.png').replace(/[^a-zA-Z0-9._-]/g, '-');
+      const dataUrl = String(body.dataBase64 || '');
+      let url = dataUrl;
+
+      if (ghAuth.token) {
+        const b64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+        const uniqueName = `${Date.now()}-${filename}`;
+        const repoPath = `public/uploads/${uniqueName}`;
+        const ghRes = await fetch(`https://api.github.com/repos/${ghAuth.repo}/contents/${repoPath}`, {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${ghAuth.token}`,
+            Accept: 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            message: `Upload media ${uniqueName} via JNOLOGY Admin`,
+            content: b64,
+            branch: ghAuth.branch
+          })
+        });
+        if (!ghRes.ok) {
+          const e = await ghRes.json().catch(() => ({}));
+          throw new Error(e.message || 'GitHub image upload failed');
+        }
+        url = `uploads/${uniqueName}`;
+      }
+
+      const item = {
+        id: Date.now(),
+        filename,
+        original_name: filename,
+        mime_type: body.mimeType || 'image/png',
+        size_bytes: Math.round(dataUrl.length * 0.75),
+        url,
+        alt_text: body.alt_text || filename,
+        created_at: new Date().toISOString()
+      };
+      if (!Array.isArray(dbObj.media_files)) dbObj.media_files = [];
+      dbObj.media_files.unshift(item);
+      recordStaticAudit('UPLOAD', 'media_files', item.id, `Added media ${filename}`);
+      saveStaticDb();
+      return { ok: true, item, url };
+    }
+
+    const mDel = /^\/api\/admin\/media\/(\d+)$/.exec(pathname);
+    if (mDel && method === 'DELETE') {
+      const id = Number.parseInt(mDel[1], 10);
+      dbObj.media_files = (dbObj.media_files || []).filter((m) => m.id !== id);
+      saveStaticDb();
+      return { ok: true };
+    }
+
+    if (pathname === '/api/admin/admins' || pathname === '/api/admin/sessions') {
+      return {
+        ok: true,
+        items: pathname.endsWith('admins')
+          ? [{ id: 1, full_name: 'GitHub Pages Admin', username: 'github_cms', email: ghAuth.repo, role: ghAuth.token ? 'github_pat' : 'draft_mode', is_active: 1 }]
+          : [{ token: 'static', ip: 'browser', email: ghAuth.repo, token_preview: 'static-session', expires_at: 'Session Storage', is_current: true }]
+      };
+    }
+
+    if (pathname === '/api/admin/backup' && method === 'GET') {
+      return { ok: true, backup: dbObj };
+    }
+
+    if (pathname === '/api/admin/restore' && method === 'POST') {
+      const backup = body.backup && body.backup.settings ? body.backup : body;
+      if (!backup || !backup.settings) throw new Error('Invalid backup JSON');
+      staticDb = backup;
+      recordStaticAudit('RESTORE', 'system', '', 'Restored static site snapshot from JSON');
+      saveStaticDb();
+      return { ok: true };
+    }
+
+    const colMatch = /^\/api\/admin\/([a-z_]+)(?:\/(bulk-delete|bulk-update|export-code|\d+))?$/.exec(pathname);
+    if (colMatch && COLLECTION_SCHEMAS[colMatch[1]]) {
+      const colName = colMatch[1];
+      const sub = colMatch[2];
+      if (!Array.isArray(dbObj[colName])) dbObj[colName] = [];
+      const list = dbObj[colName];
+
+      if (!sub && method === 'GET') {
+        const q = (parsedUrl.searchParams.get('q') || '').toLowerCase();
+        const items = q
+          ? list.filter((r) => JSON.stringify(r).toLowerCase().includes(q))
+          : list;
+        return { ok: true, items };
+      }
+
+      if (!sub && method === 'POST') {
+        const nextId = list.reduce((mx, r) => Math.max(mx, Number(r.id || 0)), 0) + 1;
+        const now = new Date().toISOString();
+        const newItem = { id: nextId, ...body, created_at: now, updated_at: now };
+        list.push(newItem);
+        recordStaticAudit('CREATE', colName, nextId, `Created ${colName} #${nextId}`);
+        saveStaticDb();
+        return { ok: true, item: newItem };
+      }
+
+      if (sub === 'bulk-delete' && method === 'POST') {
+        const idSet = new Set(body.ids || []);
+        const before = list.length;
+        dbObj[colName] = list.filter((r) => !idSet.has(r.id));
+        const deleted = before - dbObj[colName].length;
+        recordStaticAudit('BULK_DELETE', colName, '', `Bulk deleted ${deleted} record(s) from ${colName}`);
+        saveStaticDb();
+        return { ok: true, deleted };
+      }
+
+      if (sub === 'bulk-update' && method === 'POST') {
+        const idSet = new Set(body.ids || []);
+        const patch = body.patch || {};
+        let updated = 0;
+        dbObj[colName] = list.map((r) => {
+          if (!idSet.has(r.id)) return r;
+          updated += 1;
+          return { ...r, ...patch, updated_at: new Date().toISOString() };
+        });
+        recordStaticAudit('BULK_UPDATE', colName, '', `Bulk updated ${updated} record(s) in ${colName}`);
+        saveStaticDb();
+        return { ok: true, updated };
+      }
+
+      if (sub === 'export-code' && method === 'POST') {
+        const idSet = new Set(body.ids || []);
+        const rows = idSet.size ? list.filter((r) => idSet.has(r.id)) : list;
+        const fmt = (body.format || 'json').toLowerCase();
+        return {
+          ok: true,
+          collection: colName,
+          format: fmt,
+          count: rows.length,
+          code: staticFormatCode(colName, rows, fmt)
+        };
+      }
+
+      if (/^\d+$/.test(String(sub || ''))) {
+        const id = Number.parseInt(sub, 10);
+        const idx = list.findIndex((r) => r.id === id);
+        if (idx === -1) throw new Error('Record not found');
+        if (method === 'PUT') {
+          list[idx] = { ...list[idx], ...body, updated_at: new Date().toISOString() };
+          recordStaticAudit('UPDATE', colName, id, `Updated ${colName} #${id}`);
+          saveStaticDb();
+          return { ok: true, item: list[idx] };
+        }
+        if (method === 'DELETE') {
+          list.splice(idx, 1);
+          recordStaticAudit('DELETE', colName, id, `Deleted ${colName} #${id}`);
+          saveStaticDb();
+          return { ok: true };
+        }
+      }
+    }
+
+    throw new Error(`Unsupported static operation: ${method} ${pathname}`);
+  }
+
   async function api(url, opts = {}) {
-    const res = await fetch(url, {
+    if (isStaticMode) {
+      return staticApi(url, opts);
+    }
+    const cleanUrl = url.replace(/^\//, '');
+    const res = await fetch(cleanUrl, {
       credentials: 'same-origin',
       ...opts,
       headers: {
@@ -311,6 +700,15 @@
     if (pollTimer) clearInterval(pollTimer);
     document.getElementById('admin-shell').setAttribute('hidden', '');
     document.getElementById('login-screen').removeAttribute('hidden');
+    const loginForm = document.getElementById('login-form');
+    const staticBox = document.getElementById('static-login-box');
+    if (isStaticMode) {
+      loginForm?.setAttribute('hidden', '');
+      staticBox?.removeAttribute('hidden');
+    } else {
+      staticBox?.setAttribute('hidden', '');
+      loginForm?.removeAttribute('hidden');
+    }
   }
 
   function showShell(admin) {
@@ -319,6 +717,11 @@
     document.getElementById('admin-shell').removeAttribute('hidden');
     document.getElementById('sidebar-admin-name').textContent = admin.full_name || admin.username;
     document.getElementById('sidebar-admin-role').textContent = admin.role || 'admin';
+    const pubBtn = document.getElementById('publish-github-btn');
+    if (pubBtn) {
+      if (isStaticMode) pubBtn.removeAttribute('hidden');
+      else pubBtn.setAttribute('hidden', '');
+    }
 
     const initialHash = (window.location.hash || '').replace(/^#/, '');
     const startView = VIEW_META[initialHash] ? initialHash : 'overview';
@@ -403,7 +806,11 @@
     if (!snap || !snap.server) return;
     const pulse = document.getElementById('pulse-text');
     if (pulse) {
-      pulse.textContent = `ONLINE · ${formatUptime(snap.server.uptimeSeconds)} · ${snap.server.latency.avgMs}ms`;
+      if (isStaticMode) {
+        pulse.textContent = ghAuth.token ? 'STATIC · GITHUB PAGES' : 'STATIC · DRAFT MODE';
+      } else {
+        pulse.textContent = `ONLINE · ${formatUptime(snap.server.uptimeSeconds)} · ${snap.server.latency.avgMs}ms`;
+      }
     }
     const badge = document.getElementById('sidebar-unread-badge');
     if (badge && snap.counts) {
@@ -1215,6 +1622,7 @@
             <label class="flex flex-col gap-1"><span class="font-mono text-xs text-dark-muted">LINKEDIN URL</span><input name="linkedin_url" value="${esc(ct.linkedin_url)}" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm"></label>
             <label class="flex flex-col gap-1"><span class="font-mono text-xs text-dark-muted">GITHUB URL</span><input name="github_url" value="${esc(ct.github_url)}" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm"></label>
           </div>
+          <label class="flex flex-col gap-1"><span class="font-mono text-xs text-dark-muted">STATIC FORM ENDPOINT (FORMSPREE / WEB3FORMS URL FOR GITHUB PAGES, OPTIONAL)</span><input name="form_endpoint" value="${esc(ct.form_endpoint || '')}" placeholder="https://formspree.io/f/your_id" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm"></label>
           <label class="flex flex-col gap-1"><span class="font-mono text-xs text-dark-muted">FOOTER COPYRIGHT</span><input name="copyright" value="${esc(ft.copyright)}" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm"></label>
           <div><button type="submit" class="px-4 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-semibold text-sm">Save Contact &amp; Footer</button></div>
         </form>
@@ -1236,7 +1644,8 @@
             linkedin_url: f.linkedin_url.value,
             linkedin_label: f.linkedin_url.value ? 'LinkedIn' : 'LinkedIn (add URL)',
             github_url: f.github_url.value,
-            github_label: f.github_url.value ? 'GitHub' : 'GitHub (add URL)'
+            github_label: f.github_url.value ? 'GitHub' : 'GitHub (add URL)',
+            form_endpoint: f.form_endpoint.value.trim()
           })
         });
         await api('/api/admin/settings/footer', { method: 'PUT', body: JSON.stringify({ copyright: f.copyright.value }) });
@@ -1665,9 +2074,58 @@
     document.getElementById('refresh-now-btn')?.addEventListener('click', () => renderCurrentView());
 
     document.getElementById('logout-btn')?.addEventListener('click', async () => {
-      await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+      if (isStaticMode) {
+        sessionStorage.removeItem(GH_SESSION_KEY);
+        ghAuth.token = '';
+      } else {
+        await api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+      }
       currentAdmin = null;
       showLogin();
+    });
+
+    // Static GitHub Pages CMS Login & Publish
+    const staticForm = document.getElementById('static-token-form');
+    const staticErr = document.getElementById('static-login-error');
+    if (staticForm) {
+      staticForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        staticErr.setAttribute('hidden', '');
+        const repo = document.getElementById('gh-repo').value.trim();
+        const branch = document.getElementById('gh-branch').value.trim() || 'main';
+        const token = document.getElementById('gh-token').value.trim();
+        try {
+          const check = await fetch(`https://api.github.com/repos/${repo}`, {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
+          });
+          if (!check.ok) {
+            const errBody = await check.json().catch(() => ({}));
+            throw new Error(errBody.message || `Cannot access ${repo} (${check.status})`);
+          }
+          ghAuth = { repo, branch, token };
+          sessionStorage.setItem(GH_SESSION_KEY, JSON.stringify(ghAuth));
+          await ensureStaticDb();
+          document.getElementById('gh-token').value = '';
+          showShell({ full_name: 'GitHub Pages Admin', username: repo, role: 'github_pat' });
+        } catch (err) {
+          staticErr.textContent = err.message;
+          staticErr.removeAttribute('hidden');
+        }
+      });
+    }
+
+    document.getElementById('enter-draft-btn')?.addEventListener('click', async () => {
+      ghAuth = { repo: document.getElementById('gh-repo')?.value.trim() || 'Johnsamwe/johnsamwe', branch: 'main', token: '' };
+      await ensureStaticDb();
+      showShell({ full_name: 'Static Draft Admin', username: 'local_draft', role: 'draft_mode' });
+    });
+
+    document.getElementById('publish-github-btn')?.addEventListener('click', async () => {
+      try {
+        await publishToGitHub();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
     });
 
     // Editor modal close
@@ -1759,12 +2217,48 @@
 
   async function bootstrap() {
     wireGlobalEvents();
+    let serverAlive = false;
     try {
-      const me = await api('/api/auth/me');
-      showShell(me.admin);
+      const hResp = await fetch('api/health', { cache: 'no-store' });
+      const ct = hResp.headers.get('content-type') || '';
+      if (hResp.ok && ct.includes('application/json')) {
+        const hData = await hResp.json();
+        if (hData && hData.ok && hData.service === 'jnology-platform') {
+          serverAlive = true;
+        }
+      }
     } catch {
-      showLogin();
+      serverAlive = false;
     }
+
+    if (serverAlive) {
+      isStaticMode = false;
+      try {
+        const me = await api('/api/auth/me');
+        showShell(me.admin);
+      } catch {
+        showLogin();
+      }
+      return;
+    }
+
+    // Static GitHub Pages Mode
+    isStaticMode = true;
+    const savedSession = sessionStorage.getItem(GH_SESSION_KEY);
+    if (savedSession) {
+      try {
+        const parsed = JSON.parse(savedSession);
+        if (parsed && parsed.repo && parsed.token) {
+          ghAuth = parsed;
+          await ensureStaticDb();
+          showShell({ full_name: 'GitHub Pages Admin', username: parsed.repo, role: 'github_pat' });
+          return;
+        }
+      } catch {
+        sessionStorage.removeItem(GH_SESSION_KEY);
+      }
+    }
+    showLogin();
   }
 
   document.addEventListener('DOMContentLoaded', bootstrap);

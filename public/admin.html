@@ -39,7 +39,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/theme.css">
 </head>
 <body class="bg-midnight-black text-on-midnight-black font-body antialiased selection:bg-tanzania-green selection:text-on-tanzania-green">
 
@@ -53,7 +53,7 @@
           <span class="font-display font-bold tracking-tight text-on-dark-surface">JNOLOGY</span>
           <span class="font-mono text-xs text-tanzania-gold">/ ADMIN GATE</span>
         </div>
-        <a href="/" class="font-mono text-xs text-dark-muted hover:text-tanzania-green">← PORTFOLIO</a>
+        <a href="./" class="font-mono text-xs text-dark-muted hover:text-tanzania-green">← PORTFOLIO</a>
       </div>
       <form id="login-form" class="p-6 flex flex-col gap-4">
         <div>
@@ -88,6 +88,46 @@
           <span>Pass: Admin@JNOLOGY2026</span>
         </div>
       </form>
+
+      <!-- Static GitHub Pages CMS Gate (auto-shown when no Node.js server is detected) -->
+      <div id="static-login-box" hidden class="p-6 flex flex-col gap-4">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-sm bg-ocean-blue/20 text-ocean-blue font-mono text-[11px] mb-2">GITHUB PAGES STATIC CMS</span>
+          <h1 class="font-display text-2xl font-bold text-on-dark-surface">Static Portfolio Control</h1>
+          <p class="text-sm text-dark-muted mt-1">Running without a Node.js server. Connect a GitHub Personal Access Token to publish edits directly to your repository, or open Draft Mode.</p>
+        </div>
+
+        <form id="static-token-form" class="flex flex-col gap-3">
+          <div class="grid grid-cols-3 gap-2">
+            <label class="col-span-2 flex flex-col gap-1">
+              <span class="font-mono text-[11px] text-dark-muted uppercase">GitHub Repo</span>
+              <input id="gh-repo" type="text" value="Johnsamwe/johnsamwe" required class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-mono text-[11px] text-dark-muted uppercase">Branch</span>
+              <input id="gh-branch" type="text" value="main" required class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+            </label>
+          </div>
+
+          <label class="flex flex-col gap-1">
+            <span class="font-mono text-[11px] text-dark-muted uppercase">GitHub Personal Access Token (PAT)</span>
+            <input id="gh-token" type="password" required placeholder="github_pat_... (stored in session only)" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+          </label>
+
+          <div id="static-login-error" hidden class="p-3 rounded-sm bg-error/20 border border-error text-xs text-red-200"></div>
+
+          <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-sm bg-tanzania-green text-on-tanzania-green font-semibold text-sm hover:bg-primary-deep hover:text-white transition-colors">
+            <span>CONNECT GITHUB &amp; OPEN ADMIN</span>
+            <span class="material-symbols-outlined text-lg">cloud_sync</span>
+          </button>
+        </form>
+
+        <div class="pt-3 border-t border-dark-border flex flex-col gap-2">
+          <button id="enter-draft-btn" type="button" class="w-full px-4 py-2 rounded-sm border border-dark-border bg-midnight-black font-mono text-xs text-dark-muted hover:text-white hover:border-tanzania-gold">
+            ENTER OFFLINE / DRAFT MODE (BROWSER STORAGE + JSON EXPORT)
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -245,7 +285,11 @@
             <span class="material-symbols-outlined text-sm">refresh</span>
             <span class="hidden md:inline">REFRESH</span>
           </button>
-          <a href="/" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white transition-colors">
+          <button id="publish-github-btn" hidden type="button" title="Commit site-data.json to GitHub" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-ocean-blue text-on-ocean-blue font-mono text-xs font-semibold hover:opacity-90">
+            <span class="material-symbols-outlined text-sm">cloud_upload</span>
+            <span>PUBLISH TO GITHUB</span>
+          </button>
+          <a href="./" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white transition-colors">
             <span>LIVE SITE</span>
             <span class="material-symbols-outlined text-sm">open_in_new</span>
           </a>
@@ -346,6 +390,6 @@
   <!-- TOAST STACK -->
   <div id="toast-stack" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
-  <script src="/assets/js/admin.js"></script>
+  <script src="assets/js/admin.js"></script>
 </body>
 </html>

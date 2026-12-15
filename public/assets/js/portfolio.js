@@ -1,5 +1,6 @@
 (function () {
   let siteState = null;
+  let isStaticMode = false;
   let activeCurrency = 'TZS';
   let activeCaseFilter = 'all';
 
@@ -27,13 +28,14 @@
   }
 
   function trackEvent(eventType, target) {
+    if (isStaticMode) return;
     try {
       const payload = JSON.stringify({ eventType, target, path: '/' });
       if (navigator.sendBeacon) {
         const blob = new Blob([payload], { type: 'application/json' });
-        navigator.sendBeacon('/api/public/track', blob);
+        navigator.sendBeacon('api/public/track', blob);
       } else {
-        fetch('/api/public/track', {
+        fetch('api/public/track', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: payload,
@@ -679,7 +681,6 @@
 
   function applyCodeInjections(injections) {
     if (!Array.isArray(injections) || !injections.length) return;
-    // Remove previously injected dynamic snippets if reloaded
     document.querySelectorAll('[data-jnology-injected]').forEach((n) => n.remove());
 
     injections.forEach((sn) => {
@@ -722,7 +723,6 @@
   }
 
   function wireStaticControls() {
-    // Mobile menu
     const menuBtn = document.getElementById('mobile-menu-btn');
     const mobileMenu = document.getElementById('mobile-menu');
     if (menuBtn && mobileMenu) {
@@ -744,14 +744,12 @@
       });
     }
 
-    // Currency buttons
     document.querySelectorAll('.currency-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         setCurrency(btn.getAttribute('data-currency'));
       });
     });
 
-    // Lightbox close
     const lightbox = document.getElementById('lightbox-modal');
     const lightboxClose = document.getElementById('lightbox-close');
     if (lightbox && lightboxClose) {
@@ -761,7 +759,6 @@
       });
     }
 
-    // Help drawer
     const helpBtn = document.getElementById('help-widget-btn');
     const helpDrawer = document.getElementById('help-drawer');
     const helpClose = document.getElementById('help-drawer-close');
@@ -778,7 +775,6 @@
       });
     }
 
-    // Live contact form submission
     const form = document.getElementById('contact-form');
     const feedback = document.getElementById('form-feedback');
     const submitBtn = document.getElementById('contact-submit-btn');
@@ -809,19 +805,49 @@
 
         if (submitBtn) submitBtn.disabled = true;
         try {
-          const resp = await fetch('/api/public/inquiries', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          const data = await resp.json();
-          if (!resp.ok || !data.ok) {
-            throw new Error(data.error || 'Failed to submit inquiry.');
+          if (!isStaticMode) {
+            const resp = await fetch('api/public/inquiries', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) {
+              throw new Error(data.error || 'Failed to submit inquiry.');
+            }
+            feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-primary-tint text-on-primary-tint';
+            feedback.textContent = data.message || 'Inquiry received successfully.';
+            feedback.removeAttribute('hidden');
+            form.reset();
+            return;
           }
-          feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-primary-tint text-on-primary-tint';
-          feedback.textContent = data.message || 'Inquiry received successfully.';
-          feedback.removeAttribute('hidden');
-          form.reset();
+
+          // Static Mode (GitHub Pages): check configured form_endpoint or mailto fallback
+          const contactCfg = (siteState && siteState.settings && siteState.settings.contact) || {};
+          const formEndpoint = (contactCfg.form_endpoint || '').trim();
+          const targetEmail = (contactCfg.email || 'jnology3@gmail.com').trim();
+
+          if (formEndpoint) {
+            const resp = await fetch(formEndpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (!resp.ok) throw new Error('Could not send inquiry to configured form endpoint.');
+            feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-primary-tint text-on-primary-tint';
+            feedback.textContent = `Thank you, ${payload.name}. Your inquiry for ${payload.service} has been sent to JNOLOGY.`;
+            feedback.removeAttribute('hidden');
+            form.reset();
+          } else {
+            const subject = encodeURIComponent(`[JNOLOGY Inquiry] ${payload.service} — ${payload.name}`);
+            const bodyText = encodeURIComponent(
+              `Name: ${payload.name}\nEmail: ${payload.email}\nPhone: ${payload.phone || 'N/A'}\nService: ${payload.service}\nBudget (${payload.currency}): ${payload.budget || 'Not specified'}\n\nProject Details:\n${payload.message}`
+            );
+            feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-primary-tint text-on-primary-tint';
+            feedback.innerHTML = `Inquiry validated for <strong>${esc(payload.service)}</strong>. Opening email composer to <strong>${esc(targetEmail)}</strong> — or <a class="underline font-semibold" href="mailto:${esc(targetEmail)}?subject=${subject}&body=${bodyText}">click here to send via email</a>.`;
+            feedback.removeAttribute('hidden');
+            window.location.href = `mailto:${targetEmail}?subject=${subject}&body=${bodyText}`;
+          }
         } catch (err) {
           feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-error text-on-error';
           feedback.textContent = err.message || 'Network error while sending inquiry.';
@@ -833,12 +859,61 @@
     }
   }
 
+  function filterStaticPublicPayload(raw) {
+    const sortAsc = (arr) => [...(arr || [])].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || (a.id || 0) - (b.id || 0));
+    return {
+      settings: raw.settings || {},
+      services: sortAsc(raw.services).filter((x) => x.is_visible !== 0),
+      case_studies: sortAsc(raw.case_studies).filter((x) => x.is_visible !== 0),
+      verifications: sortAsc(raw.verifications).filter((x) => x.is_visible !== 0),
+      directory_entries: sortAsc(raw.directory_entries).filter((x) => x.is_visible !== 0),
+      engagements: sortAsc(raw.engagements).filter((x) => x.is_visible !== 0),
+      skills: sortAsc(raw.skills).filter((x) => x.is_visible !== 0),
+      help_articles: sortAsc(raw.help_articles).filter((x) => x.is_visible !== 0 && (x.audience === 'public' || x.audience === 'both')),
+      code_injections: sortAsc(raw.code_snippets).filter((x) => Number(x.is_active) === 1 && (x.inject_location === 'head' || x.inject_location === 'body'))
+    };
+  }
+
+  async function loadSiteData() {
+    // 1. Try Node.js Server API first
+    try {
+      const resp = await fetch('api/public/site', { cache: 'no-store' });
+      const ct = resp.headers.get('content-type') || '';
+      if (resp.ok && ct.includes('application/json')) {
+        const data = await resp.json();
+        if (data && data.ok) {
+          isStaticMode = false;
+          return data;
+        }
+      }
+    } catch {
+      // Server not running — fall back to static JSON mode
+    }
+
+    // 2. Static GitHub Pages Mode: check local admin draft or ./data/site-data.json
+    isStaticMode = true;
+    try {
+      const draftRaw = localStorage.getItem('jnology_static_db_v1');
+      if (draftRaw) {
+        const parsed = JSON.parse(draftRaw);
+        if (parsed && parsed.settings) {
+          return filterStaticPublicPayload(parsed);
+        }
+      }
+    } catch {
+      // Ignore corrupt local draft
+    }
+
+    const staticResp = await fetch('data/site-data.json', { cache: 'no-store' });
+    if (!staticResp.ok) throw new Error('Failed to load site data');
+    const staticJson = await staticResp.json();
+    return filterStaticPublicPayload(staticJson);
+  }
+
   async function init() {
     wireStaticControls();
     try {
-      const resp = await fetch('/api/public/site', { cache: 'no-store' });
-      if (!resp.ok) throw new Error('Failed to load site data');
-      const data = await resp.json();
+      const data = await loadSiteData();
       siteState = data;
 
       applySettings(data.settings);
