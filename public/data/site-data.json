@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generated_at": "2026-12-15T22:48:39.122Z",
+  "generated_at": "2026-12-15T23:24:41.949Z",
   "settings": {
     "brand": {
       "name": "JNOLOGY",
@@ -44,7 +44,7 @@
       "full_name": "John Samweli Semkuruto",
       "role_title": "Independent Technology Professional",
       "availability_text": "ACCEPTING PROJECTS",
-      "portrait_url": "https://lh3.googleusercontent.com/aida/ALJJyrBk9yQEtNdAn4WqXY8VZWrGVfghzLImA3jkB7nfDILDscl-eF1le2GMJiQqm4uLDDFCIm10R1da5r5Hrpvpz45LPxi0hp6cojiyHN0vlkJWw5K--x2PbG5vebmDmt3eFf-G1WLqhqBKM_mmkZdW9veWp7YWmf8yK-39OBLdlNQ_1chPIFCmSLyB_RYFR8XQadaWGL78mJUetErtFyGn5CUifDfSusNzBiPjXK63LsuAO1KYsE85NzA",
+      "portrait_url": "assets/image/jnology-logo.jpg",
       "specialization": "Software & Business Systems",
       "location": "Tanzania, East Africa",
       "verified_skills": "PHP · JS · MySQL · APIs",

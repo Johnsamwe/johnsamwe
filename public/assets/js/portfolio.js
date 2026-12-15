@@ -87,7 +87,10 @@
       const fav = document.getElementById('site-favicon');
       const navLogo = document.getElementById('nav-brand-logo');
       if (fav) fav.setAttribute('href', brand.logo_url);
-      if (navLogo) navLogo.setAttribute('src', brand.logo_url);
+      if (navLogo) {
+        navLogo.onerror = () => { navLogo.onerror = null; navLogo.src = 'assets/image/jnology-logo.jpg'; };
+        navLogo.setAttribute('src', brand.logo_url);
+      }
     }
 
     // Maintenance banner
@@ -179,8 +182,16 @@
     setText('idcard-portfolio-id', idCard.portfolio_id);
     setText('idcard-footer-tagline', idCard.footer_tagline);
     const portraitEl = document.getElementById('idcard-portrait');
-    if (portraitEl && idCard.portrait_url) {
-      portraitEl.src = idCard.portrait_url;
+    if (portraitEl) {
+      portraitEl.onerror = () => {
+        portraitEl.onerror = null;
+        portraitEl.src = 'assets/image/jnology-logo.jpg';
+      };
+      if (idCard.portrait_url && !String(idCard.portrait_url).includes('lh3.googleusercontent.com/aida/')) {
+        portraitEl.src = idCard.portrait_url;
+      } else {
+        portraitEl.src = 'assets/image/jnology-logo.jpg';
+      }
       portraitEl.alt = `Portrait of ${idCard.full_name || 'JNOLOGY Founder'}`;
     }
 

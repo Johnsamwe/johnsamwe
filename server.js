@@ -172,7 +172,38 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/' || pathname === '/index.html') {
       recordTraffic(db, req, { eventType: 'page_view', path: '/', target: 'portfolio_home', statusCode: 200 });
-      return serveFile(res, path.join(PUBLIC_DIR, 'index.html'), 'no-cache');
+      try {
+        let html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+        const idRow = db.prepare("SELECT value FROM site_settings WHERE key = 'identity_card'").get();
+        const brandRow = db.prepare("SELECT value FROM site_settings WHERE key = 'brand'").get();
+        const escAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        if (idRow && idRow.value) {
+          const idCfg = JSON.parse(idRow.value);
+          if (idCfg.portrait_url) {
+            html = html.replace(/(<img\s+id="idcard-portrait"[^>]*\bsrc=")[^"]*(")/i, `$1${escAttr(idCfg.portrait_url)}$2`);
+          }
+        }
+        if (brandRow && brandRow.value) {
+          const brandCfg = JSON.parse(brandRow.value);
+          if (brandCfg.logo_url) {
+            html = html
+              .replace(/(<link\s+id="site-favicon"[^>]*\bhref=")[^"]*(")/i, `$1${escAttr(brandCfg.logo_url)}$2`)
+              .replace(/(<img\s+id="nav-brand-logo"[^>]*\bsrc=")[^"]*(")/i, `$1${escAttr(brandCfg.logo_url)}$2`);
+          }
+        }
+        const buf = Buffer.from(html, 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': buf.length,
+          'Cache-Control': 'no-store, must-revalidate',
+          'X-Content-Type-Options': 'nosniff',
+          'X-Frame-Options': 'SAMEORIGIN',
+          'Referrer-Policy': 'strict-origin-when-cross-origin'
+        });
+        return res.end(buf);
+      } catch {
+        return serveFile(res, path.join(PUBLIC_DIR, 'index.html'), 'no-store, must-revalidate');
+      }
     }
 
     if (pathname === '/admin' || pathname === '/admin/' || pathname === '/admin.html') {
@@ -181,12 +212,35 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname.startsWith('/uploads/')) {
-      const target = safeResolveWithin(UPLOADS_DIR, pathname.slice('/uploads/'.length));
+      const rel = pathname.slice('/uploads/'.length);
+      const target = safeResolveWithin(UPLOADS_DIR, rel);
       if (!target) {
         res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end('Forbidden');
       }
-      return serveFile(res, target, 'public, max-age=86400');
+      if (fs.existsSync(target) && fs.statSync(target).isFile()) {
+        return serveFile(res, target, 'public, max-age=86400');
+      }
+      const safeName = path.basename(rel);
+      const mediaRow = db.prepare('SELECT mime_type, data_base64 FROM media_files WHERE filename = ? LIMIT 1').get(safeName);
+      if (mediaRow && mediaRow.data_base64) {
+        const imgBuf = Buffer.from(mediaRow.data_base64, 'base64');
+        try {
+          if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+          fs.writeFileSync(target, imgBuf);
+        } catch {
+          // Non-fatal cache write
+        }
+        res.writeHead(200, {
+          'Content-Type': mediaRow.mime_type || 'image/jpeg',
+          'Content-Length': imgBuf.length,
+          'Cache-Control': 'public, max-age=86400',
+          'X-Content-Type-Options': 'nosniff'
+        });
+        return res.end(imgBuf);
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('404 Not Found');
     }
 
     if (pathname.startsWith('/assets/')) {

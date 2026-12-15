@@ -470,7 +470,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
 
   // 4. Media Library & Upload
   if (pathname === '/api/admin/media' && req.method === 'GET') {
-    const items = db.prepare('SELECT * FROM media_files ORDER BY id DESC').all();
+    const items = db.prepare('SELECT id, filename, original_name, mime_type, size_bytes, url, alt_text, uploaded_by, created_at FROM media_files ORDER BY id DESC').all();
     return sendJson(res, 200, { ok: true, items });
   }
 
@@ -491,13 +491,14 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
 
     const url = `/uploads/${uniqueName}`;
     const now = new Date().toISOString();
+    const dataB64 = buffer.toString('base64');
     const resDb = db.prepare(`
-      INSERT INTO media_files (filename, original_name, mime_type, size_bytes, url, alt_text, uploaded_by, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(uniqueName, originalName, mime, buffer.length, url, altText, admin.full_name || admin.username, now);
+      INSERT INTO media_files (filename, original_name, mime_type, size_bytes, url, alt_text, uploaded_by, data_base64, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(uniqueName, originalName, mime, buffer.length, url, altText, admin.full_name || admin.username, dataB64, now);
 
     const id = toNum(resDb.lastInsertRowid);
-    const item = db.prepare('SELECT * FROM media_files WHERE id = ?').get(id);
+    const item = db.prepare('SELECT id, filename, original_name, mime_type, size_bytes, url, alt_text, uploaded_by, created_at FROM media_files WHERE id = ?').get(id);
 
     logAudit(db, {
       admin,
@@ -663,7 +664,8 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
       skills: db.prepare('SELECT * FROM skills ORDER BY sort_order ASC, id ASC').all(),
       inquiries: db.prepare('SELECT * FROM inquiries ORDER BY id DESC').all(),
       code_snippets: db.prepare('SELECT * FROM code_snippets ORDER BY sort_order ASC, id ASC').all(),
-      help_articles: db.prepare('SELECT * FROM help_articles ORDER BY sort_order ASC, id ASC').all()
+      help_articles: db.prepare('SELECT * FROM help_articles ORDER BY sort_order ASC, id ASC').all(),
+      media_files: db.prepare('SELECT * FROM media_files ORDER BY id ASC').all()
     };
 
     logAudit(db, { admin, action: 'BACKUP', entityType: 'system', summary: 'Exported full JSON database backup', ip });
@@ -708,6 +710,9 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
       restoreTable('inquiries', backup.inquiries, ['id', 'name', 'email', 'phone', 'service', 'budget', 'currency', 'message', 'status', 'admin_notes', 'ip', 'user_agent', 'created_at', 'updated_at']);
       restoreTable('code_snippets', backup.code_snippets, ['id', 'title', 'slug', 'language', 'category', 'inject_location', 'code', 'description', 'is_active', 'is_selected', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('help_articles', backup.help_articles, ['id', 'code', 'category', 'question', 'answer', 'audience', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
+      if (Array.isArray(backup.media_files)) {
+        restoreTable('media_files', backup.media_files, ['id', 'filename', 'original_name', 'mime_type', 'size_bytes', 'url', 'alt_text', 'uploaded_by', 'data_base64', 'created_at']);
+      }
 
       db.exec('COMMIT');
     } catch (err) {

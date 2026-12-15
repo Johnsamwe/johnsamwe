@@ -1415,7 +1415,8 @@
         return `
           <div class="flex flex-col gap-1.5">
             <span class="font-mono text-xs text-dark-muted uppercase">${esc(f.label)}</span>
-            <div class="flex gap-2">
+            <div class="flex items-center gap-2">
+              <img data-preview-for="${esc(f.name)}" src="${esc(val || 'assets/image/jnology-logo.jpg')}" alt="Preview" class="w-12 h-9 rounded-sm object-cover border border-dark-border bg-midnight-black shrink-0 ${val ? '' : 'opacity-40'}">
               <input type="text" name="${esc(f.name)}" value="${esc(val)}" placeholder="/uploads/... or https://..." class="flex-1 rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm text-on-midnight-black focus:border-tanzania-green focus:outline-none">
               <label class="cursor-pointer px-3 py-2 rounded-sm bg-ocean-blue text-on-ocean-blue font-mono text-xs font-semibold hover:opacity-90 shrink-0">
                 UPLOAD IMAGE
@@ -1444,8 +1445,13 @@
           const uploaded = await uploadWithCropper(file, { defaultPreset: colName === 'case_studies' ? 'wide' : 'square', title: 'Crop Case Study Image' });
           if (!uploaded) return;
           const inputEl = form.querySelector(`[name="${targetName}"]`);
+          const prevEl = form.querySelector(`[data-preview-for="${targetName}"]`);
           if (inputEl) inputEl.value = uploaded.url;
-          toast(`Uploaded ${uploaded.item.filename}`);
+          if (prevEl) {
+            prevEl.src = uploaded.url;
+            prevEl.classList.remove('opacity-40');
+          }
+          toast(`Uploaded ${uploaded.item.filename} — click Save Changes to attach to ${schema.singular}`);
         } catch (err) {
           toast(err.message, 'error');
         }
@@ -1882,7 +1888,9 @@
           if (!up) return;
           document.querySelector('#settings-hero-form [name="logo_url"]').value = up.url;
           document.getElementById('brand-logo-preview').src = up.url;
-          toast('Logo cropped & uploaded — click Save Brand & Hero to apply');
+          await api('/api/admin/settings/brand', { method: 'PUT', body: JSON.stringify({ logo_url: up.url }) });
+          currentSettings.brand = { ...(currentSettings.brand || {}), logo_url: up.url };
+          toast('Logo cropped, saved to database & live!');
         } catch (err) { toast(err.message, 'error'); }
       });
       document.getElementById('settings-hero-form').onsubmit = async (e) => {
@@ -1946,7 +1954,9 @@
           if (!up) return;
           document.querySelector('#settings-id-form [name="portrait_url"]').value = up.url;
           document.getElementById('idcard-portrait-preview').src = up.url;
-          toast('Portrait cropped & uploaded — click Save Consultant Card to publish');
+          await api('/api/admin/settings/identity_card', { method: 'PUT', body: JSON.stringify({ portrait_url: up.url }) });
+          currentSettings.identity_card = { ...(currentSettings.identity_card || {}), portrait_url: up.url };
+          toast('Portrait cropped, saved to database & live!');
         } catch (err) { toast(err.message, 'error'); }
       });
       document.getElementById('settings-id-form').onsubmit = async (e) => {

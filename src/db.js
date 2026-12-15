@@ -223,6 +223,7 @@ function createSchema(db) {
       url TEXT NOT NULL,
       alt_text TEXT NOT NULL DEFAULT '',
       uploaded_by TEXT NOT NULL DEFAULT 'Admin',
+      data_base64 TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
 
@@ -275,6 +276,23 @@ function createSchema(db) {
       updated_at TEXT NOT NULL
     );
   `);
+
+  // Safe schema migrations for existing DBs
+  const mediaCols = db.prepare('PRAGMA table_info(media_files)').all().map((c) => c.name);
+  if (!mediaCols.includes('data_base64')) {
+    db.exec("ALTER TABLE media_files ADD COLUMN data_base64 TEXT NOT NULL DEFAULT '';");
+  }
+  const idRow = db.prepare("SELECT value FROM site_settings WHERE key = 'identity_card'").get();
+  if (idRow && idRow.value && idRow.value.includes('lh3.googleusercontent.com/aida/')) {
+    try {
+      const parsed = JSON.parse(idRow.value);
+      parsed.portrait_url = 'assets/image/jnology-logo.jpg';
+      db.prepare("UPDATE site_settings SET value = ?, updated_at = ? WHERE key = 'identity_card'")
+        .run(JSON.stringify(parsed), new Date().toISOString());
+    } catch {
+      // Ignore parse errors
+    }
+  }
 }
 
 function seedIfEmpty(db) {
@@ -334,7 +352,7 @@ function seedIfEmpty(db) {
         full_name: 'John Samweli Semkuruto',
         role_title: 'Independent Technology Professional',
         availability_text: 'ACCEPTING PROJECTS',
-        portrait_url: 'https://lh3.googleusercontent.com/aida/ALJJyrBk9yQEtNdAn4WqXY8VZWrGVfghzLImA3jkB7nfDILDscl-eF1le2GMJiQqm4uLDDFCIm10R1da5r5Hrpvpz45LPxi0hp6cojiyHN0vlkJWw5K--x2PbG5vebmDmt3eFf-G1WLqhqBKM_mmkZdW9veWp7YWmf8yK-39OBLdlNQ_1chPIFCmSLyB_RYFR8XQadaWGL78mJUetErtFyGn5CUifDfSusNzBiPjXK63LsuAO1KYsE85NzA',
+        portrait_url: 'assets/image/jnology-logo.jpg',
         specialization: 'Software & Business Systems',
         location: 'Tanzania, East Africa',
         verified_skills: 'PHP · JS · MySQL · APIs',
