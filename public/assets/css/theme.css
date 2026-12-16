@@ -1,3 +1,10 @@
+:root {
+  --tz-green-glow: #22E87E;
+  --tz-gold-glow: #FFE055;
+  --tz-black-deep: #0B1117;
+  --tz-blue-glow: #26D2FF;
+}
+
 .material-symbols-outlined {
   display: inline-block;
   width: 1em;
@@ -21,8 +28,334 @@
   background-size: 48px 48px;
 }
 
+/* Flowing Luminous Tanzania Flag Bar */
+@keyframes tzFlagFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
 .tz-tri-bar {
-  background: linear-gradient(90deg, #159B55 0%, #159B55 38%, #EBC044 38%, #EBC044 46%, #111820 46%, #111820 54%, #EBC044 54%, #EBC044 62%, #1599C6 62%, #1599C6 100%);
+  background: linear-gradient(
+    90deg,
+    #159B55 0%,
+    #22E87E 22%,
+    #FFE055 38%,
+    #0B1117 48%,
+    #FFE055 58%,
+    #26D2FF 76%,
+    #1599C6 100%
+  );
+  background-size: 220% 100%;
+  animation: tzFlagFlow 7s ease-in-out infinite;
+  box-shadow:
+    0 0 14px rgba(34, 232, 126, 0.38),
+    0 0 24px rgba(255, 224, 85, 0.24),
+    0 0 32px rgba(38, 210, 255, 0.28);
+}
+
+/* Premier Top Scroll Progress Bar */
+#tz-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0%;
+  height: 3px;
+  z-index: 9998;
+  pointer-events: none;
+  background: linear-gradient(90deg, #22E87E 0%, #FFE055 48%, #0B1117 52%, #26D2FF 100%);
+  box-shadow:
+    0 0 12px rgba(34, 232, 126, 0.85),
+    0 0 20px rgba(38, 210, 255, 0.7);
+  transition: width 80ms linear;
+}
+
+/* Ambient Glowing Tanzania Flag Aurora for Dark Premier Sections */
+@keyframes tzAuroraBreath {
+  0%, 100% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(18px, -12px, 0) scale(1.04);
+  }
+}
+
+.tz-hero-ambient {
+  position: relative;
+  overflow: hidden;
+}
+
+.tz-hero-ambient > * {
+  position: relative;
+  z-index: 1;
+}
+
+.tz-hero-ambient::before {
+  content: '';
+  position: absolute;
+  inset: -15% -10%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(620px circle at 12% 24%, rgba(34, 232, 126, 0.16), transparent 62%),
+    radial-gradient(480px circle at 52% 48%, rgba(255, 224, 85, 0.10), transparent 58%),
+    radial-gradient(640px circle at 88% 72%, rgba(38, 210, 255, 0.16), transparent 62%);
+  animation: tzAuroraBreath 12s ease-in-out infinite;
+}
+
+/* Luminous Headline Shimmer */
+@keyframes tzTextShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.tz-glow-text {
+  background: linear-gradient(105deg, #22E87E 0%, #FFE055 38%, #26D2FF 72%, #22E87E 100%);
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: tzTextShimmer 6s ease-in-out infinite;
+  filter: drop-shadow(0 0 14px rgba(34, 232, 126, 0.35));
+}
+
+/* Premier Glowing Primary Button */
+.tz-btn-premier {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 18px rgba(34, 232, 126, 0.32), 0 0 32px rgba(255, 224, 85, 0.12);
+  transition: box-shadow 220ms ease, background-color 180ms ease, color 180ms ease !important;
+}
+
+.tz-btn-premier::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(110deg, transparent 0%, rgba(255, 224, 85, 0.45) 50%, transparent 100%);
+  transition: left 550ms ease;
+  pointer-events: none;
+}
+
+.tz-btn-premier:hover {
+  box-shadow:
+    0 0 22px rgba(34, 232, 126, 0.65),
+    0 0 38px rgba(255, 224, 85, 0.38),
+    0 0 46px rgba(38, 210, 255, 0.3);
+}
+
+.tz-btn-premier:hover::after {
+  left: 140%;
+}
+
+/* Luminous Nav Underline Sweep */
+header nav a {
+  position: relative;
+}
+
+header nav a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #22E87E, #FFE055, #26D2FF);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+  box-shadow: 0 0 8px rgba(34, 232, 126, 0.65);
+}
+
+header nav a:hover::after {
+  transform: scaleX(1);
+}
+
+/* Pure Glow Cards (NO transform/shake on images!) */
+article[data-case-study],
+#services-grid > article,
+#verifications-grid > article,
+#engagements-grid > article,
+#skills-grid > article {
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+
+article[data-case-study]:hover,
+#services-grid > article:hover,
+#verifications-grid > article:hover,
+#engagements-grid > article:hover,
+#skills-grid > article:hover {
+  border-color: rgba(34, 232, 126, 0.65) !important;
+  box-shadow:
+    0 12px 30px -12px rgba(17, 24, 32, 0.16),
+    0 0 18px rgba(34, 232, 126, 0.16),
+    0 0 26px rgba(38, 210, 255, 0.12);
+}
+
+/* Smooth One-Time Scroll Reveal */
+.tz-reveal {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition: opacity 550ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 550ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tz-reveal.tz-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Premier Glowing Tanzania Flag Cursor Pointer (Desktop Fine Pointer Only) */
+@media (pointer: fine) {
+  body.tz-cursor-enabled,
+  body.tz-cursor-enabled a,
+  body.tz-cursor-enabled button,
+  body.tz-cursor-enabled select,
+  body.tz-cursor-enabled label,
+  body.tz-cursor-enabled [role="button"],
+  body.tz-cursor-enabled summary {
+    cursor: none !important;
+  }
+
+  body.tz-cursor-enabled input[type="text"],
+  body.tz-cursor-enabled input[type="email"],
+  body.tz-cursor-enabled input[type="tel"],
+  body.tz-cursor-enabled input[type="number"],
+  body.tz-cursor-enabled input[type="password"],
+  body.tz-cursor-enabled input[type="url"],
+  body.tz-cursor-enabled input[type="search"],
+  body.tz-cursor-enabled textarea,
+  body.tz-cursor-enabled #crop-stage {
+    cursor: auto !important;
+  }
+
+  #tz-cursor-aura,
+  #tz-cursor-ring,
+  #tz-cursor-dot {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    border-radius: 9999px;
+    opacity: 0;
+    will-change: transform, opacity;
+    transition: opacity 180ms ease, width 180ms ease, height 180ms ease, box-shadow 180ms ease;
+  }
+
+  #tz-cursor-aura {
+    z-index: 9996;
+    width: 110px;
+    height: 110px;
+    margin-left: -55px;
+    margin-top: -55px;
+    background: radial-gradient(circle, rgba(34, 232, 126, 0.22) 0%, rgba(255, 224, 85, 0.12) 40%, rgba(38, 210, 255, 0.10) 68%, transparent 78%);
+    filter: blur(8px);
+  }
+
+  #tz-cursor-ring {
+    z-index: 9999;
+    width: 34px;
+    height: 34px;
+    margin-left: -17px;
+    margin-top: -17px;
+    padding: 2px;
+    background: conic-gradient(from 45deg, #22E87E 0deg 120deg, #FFE055 120deg 165deg, #0B1117 165deg 205deg, #FFE055 205deg 245deg, #26D2FF 245deg 360deg);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    box-shadow:
+      0 0 16px rgba(34, 232, 126, 0.65),
+      0 0 22px rgba(255, 224, 85, 0.4),
+      0 0 28px rgba(38, 210, 255, 0.5);
+  }
+
+  #tz-cursor-dot {
+    z-index: 10000;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    margin-top: -4px;
+    background: radial-gradient(circle, #FFE055 0%, #22E87E 65%, #26D2FF 100%);
+    box-shadow:
+      0 0 10px rgba(255, 224, 85, 0.95),
+      0 0 18px rgba(34, 232, 126, 0.9);
+  }
+
+  body.tz-cursor-visible #tz-cursor-aura,
+  body.tz-cursor-visible #tz-cursor-ring,
+  body.tz-cursor-visible #tz-cursor-dot {
+    opacity: 1;
+  }
+
+  body.tz-cursor-text #tz-cursor-aura,
+  body.tz-cursor-text #tz-cursor-ring,
+  body.tz-cursor-text #tz-cursor-dot {
+    opacity: 0 !important;
+  }
+
+  body.tz-cursor-hover #tz-cursor-ring {
+    width: 48px;
+    height: 48px;
+    margin-left: -24px;
+    margin-top: -24px;
+    box-shadow:
+      0 0 22px rgba(34, 232, 126, 0.9),
+      0 0 32px rgba(255, 224, 85, 0.65),
+      0 0 38px rgba(38, 210, 255, 0.75);
+  }
+
+  body.tz-cursor-hover #tz-cursor-dot {
+    width: 11px;
+    height: 11px;
+    margin-left: -5.5px;
+    margin-top: -5.5px;
+  }
+
+  body.tz-cursor-down #tz-cursor-ring {
+    width: 26px;
+    height: 26px;
+    margin-left: -13px;
+    margin-top: -13px;
+  }
+
+  @keyframes tzClickRipple {
+    0% {
+      opacity: 0.95;
+      transform: translate3d(-50%, -50%, 0) scale(0.35);
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(-50%, -50%, 0) scale(2.15);
+    }
+  }
+
+  .tz-click-ripple {
+    position: fixed;
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    pointer-events: none;
+    z-index: 9998;
+    border: 2px solid #22E87E;
+    box-shadow:
+      0 0 14px rgba(34, 232, 126, 0.85),
+      0 0 22px rgba(255, 224, 85, 0.6),
+      0 0 30px rgba(38, 210, 255, 0.65);
+    animation: tzClickRipple 540ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+}
+
+@media (pointer: coarse) {
+  #tz-cursor-aura,
+  #tz-cursor-ring,
+  #tz-cursor-dot {
+    display: none !important;
+  }
 }
 
 /* Custom sleek scrollbar for dark terminal panels & code viewers */
@@ -36,12 +369,12 @@
 }
 
 .jn-scroll::-webkit-scrollbar-thumb {
-  background: #2A3542;
+  background: linear-gradient(180deg, #22E87E, #FFE055, #26D2FF);
   border-radius: 4px;
 }
 
 .jn-scroll::-webkit-scrollbar-thumb:hover {
-  background: #159B55;
+  background: #22E87E;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -51,5 +384,14 @@
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+  .tz-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  #tz-cursor-aura,
+  #tz-cursor-ring,
+  #tz-cursor-dot {
+    display: none !important;
   }
 }
