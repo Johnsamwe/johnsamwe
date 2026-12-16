@@ -1,5 +1,5 @@
 {
-  "exported_at": "2026-12-16T10:52:34.541Z",
+  "exported_at": "2026-12-16T10:52:49.453Z",
   "version": "1.1",
   "site_settings": {
     "brand": {
@@ -441,11 +441,11 @@
       "updated_label": "2026",
       "repo_info": "Available on request",
       "target_link": "#case-vijana-hub",
-      "image_url": "",
+      "image_url": "/uploads/vijana-community-hub-showcase-cropped-348f5e847183.jpg",
       "is_visible": 1,
       "sort_order": 4,
       "created_at": "2026-12-16T10:46:48.195Z",
-      "updated_at": "2026-12-16T10:46:48.195Z"
+      "updated_at": "2026-12-16T10:52:48.244Z"
     },
     {
       "id": 5,
@@ -829,6 +829,17 @@
       "alt_text": "JNOLOGY Digital Center Business Platform-cropped.jpg",
       "uploaded_by": "John Samweli Semkuruto",
       "created_at": "2026-12-16T10:52:30.511Z"
+    },
+    {
+      "id": 4,
+      "filename": "vijana-community-hub-showcase-cropped-348f5e847183.jpg",
+      "original_name": "Vijana Community Hub Showcase-cropped.jpg",
+      "mime_type": "image/jpeg",
+      "size_bytes": 533849,
+      "url": "/uploads/vijana-community-hub-showcase-cropped-348f5e847183.jpg",
+      "alt_text": "Vijana Community Hub Showcase-cropped.jpg",
+      "uploaded_by": "John Samweli Semkuruto",
+      "created_at": "2026-12-16T10:52:45.151Z"
     }
   ]
 }
