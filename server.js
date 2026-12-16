@@ -30,6 +30,7 @@ const { handlePublicRoutes } = require('./src/routes/public');
 const { handleAuthRoutes } = require('./src/routes/auth');
 const { handleAdminRoutes } = require('./src/routes/admin');
 const { handlePaymentRoutes } = require('./src/routes/payments');
+const cloudSync = require('./src/cloudSync');
 
 const PORT = Number.parseInt(process.env.PORT || '3000', 10) || 3000;
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
@@ -191,6 +192,24 @@ const server = http.createServer(async (req, res) => {
               .replace(/(<img\s+id="nav-brand-logo"[^>]*\bsrc=")[^"]*(")/i, `$1${escAttr(brandCfg.logo_url)}$2`);
           }
         }
+        const firstDir = db.prepare('SELECT image_url, entry_key, target_link, dir_name FROM directory_entries WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC LIMIT 1').get();
+        if (firstDir) {
+          let dirImg = firstDir.image_url || '';
+          if (!dirImg) {
+            const matchSlug = String(firstDir.target_link || '').startsWith('#case-')
+              ? String(firstDir.target_link).slice('#case-'.length)
+              : firstDir.entry_key;
+            if (matchSlug) {
+              const cs = db.prepare("SELECT image_url FROM case_studies WHERE slug = ? AND image_url != '' LIMIT 1").get(matchSlug);
+              if (cs && cs.image_url) dirImg = cs.image_url;
+            }
+          }
+          if (dirImg) {
+            html = html
+              .replace(/(<div\s+id="dir-image-wrap")\s+hidden\b/i, '$1')
+              .replace(/(<img\s+id="dir-image"[^>]*\bsrc=")[^"]*(")/i, `$1${escAttr(dirImg)}$2`);
+          }
+        }
         const buf = Buffer.from(html, 'utf8');
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',
@@ -219,7 +238,7 @@ const server = http.createServer(async (req, res) => {
         return res.end('Forbidden');
       }
       if (fs.existsSync(target) && fs.statSync(target).isFile()) {
-        return serveFile(res, target, 'public, max-age=86400');
+        return serveFile(res, target, 'public, max-age=31536000, immutable');
       }
       const safeName = path.basename(rel);
       const mediaRow = db.prepare('SELECT mime_type, data_base64 FROM media_files WHERE filename = ? LIMIT 1').get(safeName);
@@ -234,11 +253,40 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, {
           'Content-Type': mediaRow.mime_type || 'image/jpeg',
           'Content-Length': imgBuf.length,
-          'Cache-Control': 'public, max-age=86400',
+          'Cache-Control': 'public, max-age=31536000, immutable',
           'X-Content-Type-Options': 'nosniff'
         });
         return res.end(imgBuf);
       }
+
+      const cloudMedia = await cloudSync.fetchCloudMediaBuffer(db, safeName);
+      if (cloudMedia && cloudMedia.buffer && cloudMedia.buffer.length > 0) {
+        const imgBuf = cloudMedia.buffer;
+        const b64 = imgBuf.toString('base64');
+        try {
+          if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+          fs.writeFileSync(target, imgBuf);
+          const existingMeta = db.prepare('SELECT id FROM media_files WHERE filename = ? LIMIT 1').get(safeName);
+          if (existingMeta) {
+            db.prepare('UPDATE media_files SET data_base64 = ?, size_bytes = ? WHERE id = ?').run(b64, imgBuf.length, existingMeta.id);
+          } else {
+            db.prepare(`
+              INSERT INTO media_files (filename, original_name, mime_type, size_bytes, url, alt_text, uploaded_by, data_base64, created_at)
+              VALUES (?, ?, ?, ?, ?, '', 'CloudSync', ?, ?)
+            `).run(safeName, safeName, cloudMedia.mimeType, imgBuf.length, `/uploads/${safeName}`, b64, new Date().toISOString());
+          }
+        } catch {
+          // Non-fatal cache write
+        }
+        res.writeHead(200, {
+          'Content-Type': cloudMedia.mimeType || 'image/jpeg',
+          'Content-Length': imgBuf.length,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff'
+        });
+        return res.end(imgBuf);
+      }
+
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('404 Not Found');
     }
@@ -271,11 +319,21 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`JNOLOGY Server running at http://localhost:${PORT}`);
-  console.log(`Admin Dashboard available at http://localhost:${PORT}/admin`);
-  console.log(`SQLite Database: ${dbPath}`);
-});
+(async function boot() {
+  try {
+    const hyd = await cloudSync.hydrateOnStartup(db);
+    if (hyd && hyd.hydrated) {
+      console.log('Cloud snapshot restored on startup.');
+    }
+  } catch {
+    // Non-fatal on boot
+  }
+  server.listen(PORT, () => {
+    console.log(`JNOLOGY Server running at http://localhost:${PORT}`);
+    console.log(`Admin Dashboard available at http://localhost:${PORT}/admin`);
+    console.log(`SQLite Database: ${dbPath}`);
+  });
+})();
 
 function shutdown() {
   server.close(() => {

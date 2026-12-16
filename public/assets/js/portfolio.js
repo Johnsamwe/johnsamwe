@@ -86,10 +86,10 @@
     if (brand.logo_url) {
       const fav = document.getElementById('site-favicon');
       const navLogo = document.getElementById('nav-brand-logo');
-      if (fav) fav.setAttribute('href', brand.logo_url);
+      if (fav && fav.getAttribute('href') !== brand.logo_url) fav.setAttribute('href', brand.logo_url);
       if (navLogo) {
         navLogo.onerror = () => { navLogo.onerror = null; navLogo.src = 'assets/image/jnology-logo.jpg'; };
-        navLogo.setAttribute('src', brand.logo_url);
+        if (navLogo.getAttribute('src') !== brand.logo_url) navLogo.setAttribute('src', brand.logo_url);
       }
     }
 
@@ -184,13 +184,20 @@
     const portraitEl = document.getElementById('idcard-portrait');
     if (portraitEl) {
       portraitEl.onerror = () => {
+        if (!portraitEl.dataset.retried && portraitEl.getAttribute('src') && !portraitEl.getAttribute('src').includes('jnology-logo.jpg')) {
+          portraitEl.dataset.retried = '1';
+          const cur = portraitEl.getAttribute('src');
+          setTimeout(() => { portraitEl.src = `${cur}${cur.includes('?') ? '&' : '?'}r=1`; }, 400);
+          return;
+        }
         portraitEl.onerror = null;
         portraitEl.src = 'assets/image/jnology-logo.jpg';
       };
-      if (idCard.portrait_url && !String(idCard.portrait_url).includes('lh3.googleusercontent.com/aida/')) {
-        portraitEl.src = idCard.portrait_url;
-      } else {
-        portraitEl.src = 'assets/image/jnology-logo.jpg';
+      const targetPortrait = (idCard.portrait_url && !String(idCard.portrait_url).includes('lh3.googleusercontent.com/aida/'))
+        ? idCard.portrait_url
+        : 'assets/image/jnology-logo.jpg';
+      if (portraitEl.getAttribute('src') !== targetPortrait) {
+        portraitEl.src = targetPortrait;
       }
       portraitEl.alt = `Portrait of ${idCard.full_name || 'JNOLOGY Founder'}`;
     }
@@ -374,8 +381,8 @@
       const hasImage = Boolean(resolvedImage);
 
       const previewBody = hasImage
-        ? `<div class="bg-midnight-black border-b border-subtle-border overflow-hidden aspect-[16/10] relative group">
-             <img src="${esc(resolvedImage)}" alt="${esc(c.title)} preview" decoding="async" data-case-id="${c.id}" class="lightbox-trigger w-full h-full object-cover cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.02]">
+        ? `<div class="bg-midnight-black border-b border-subtle-border overflow-hidden aspect-[16/10] relative">
+             <img src="${esc(resolvedImage)}" alt="${esc(c.title)} preview" decoding="async" data-case-id="${c.id}" class="lightbox-trigger w-full h-full object-cover cursor-zoom-in">
            </div>`
         : `<div class="p-gutter-lg bg-pure-white min-h-[260px] flex flex-col items-center justify-center text-center gap-gutter-sm border-b border-subtle-border">
              <span class="material-symbols-outlined text-display-md text-ocean-blue" aria-hidden="true">${esc(c.placeholder_icon || 'photo_library')}</span>
@@ -573,8 +580,16 @@
       const resolvedUrl = resolveDirectoryImage(entry);
       if (imgWrap && imgEl) {
         if (resolvedUrl) {
-          imgEl.onerror = () => { imgWrap.setAttribute('hidden', ''); };
-          imgEl.src = resolvedUrl;
+          imgEl.onerror = () => {
+            if (!imgEl.dataset.retried) {
+              imgEl.dataset.retried = '1';
+              setTimeout(() => { imgEl.src = `${resolvedUrl}${resolvedUrl.includes('?') ? '&' : '?'}r=1`; }, 400);
+            }
+          };
+          if (imgEl.getAttribute('src') !== resolvedUrl) {
+            delete imgEl.dataset.retried;
+            imgEl.src = resolvedUrl;
+          }
           imgEl.alt = `${entry.dir_name} preview`;
           imgWrap.removeAttribute('hidden');
           const openPreview = () => {

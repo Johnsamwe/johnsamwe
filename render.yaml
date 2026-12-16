@@ -33,3 +33,9 @@ services:
         sync: false
       - key: BREVO_API_KEY
         sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_REPO
+        value: "Johnsamwe/johnsamwe"
+      - key: GITHUB_DATA_BRANCH
+        value: "jnology-data"

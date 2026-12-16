@@ -1199,14 +1199,13 @@
       if (col.type === 'thumb') {
         if (val) {
           return `
-            <button type="button" data-row-upload="${row.id}" title="Change Project Image" class="group relative inline-flex items-center justify-center rounded-sm overflow-hidden border border-dark-border hover:border-tanzania-green bg-midnight-black">
-              <img src="${esc(val)}" alt="Project image" class="w-16 h-10 object-cover">
-              <span class="absolute inset-0 bg-midnight-black/70 opacity-0 group-hover:opacity-100 flex items-center justify-center font-mono text-[10px] text-tanzania-green transition-opacity">EDIT</span>
+            <button type="button" data-row-upload="${row.id}" title="Change Project Image" class="relative inline-flex items-center justify-center rounded-sm overflow-hidden border border-dark-border hover:border-tanzania-green bg-midnight-black w-16 h-10 shrink-0">
+              <img src="${esc(val)}" alt="Project image" loading="eager" decoding="async" class="w-16 h-10 object-cover block">
             </button>
           `;
         }
         return `
-          <button type="button" data-row-upload="${row.id}" title="Upload Project Image" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-sm border border-dashed border-dark-border hover:border-ocean-blue text-ocean-blue font-mono text-[10px]">
+          <button type="button" data-row-upload="${row.id}" title="Upload Project Image" class="inline-flex items-center justify-center gap-1 w-16 h-10 rounded-sm border border-dashed border-dark-border hover:border-ocean-blue text-ocean-blue font-mono text-[10px] shrink-0">
             <span class="material-symbols-outlined text-sm">add_a_photo</span>
             <span>UPLOAD</span>
           </button>
@@ -1242,6 +1241,35 @@
               <input id="snippe-key-input" type="password" placeholder="Snippe API key (snp_...)" class="flex-1 min-w-[200px] rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
               <input id="snippe-wh-input" type="password" placeholder="Webhook Secret (whsec_..., optional)" class="flex-1 min-w-[200px] rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-ocean-blue focus:outline-none">
               <button type="submit" class="px-3.5 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white">VERIFY &amp; SAVE</button>
+            </form>
+          </div>
+        `;
+      } catch {
+        gatewayBannerHtml = '';
+      }
+    } else if ((colName === 'directory_entries' || colName === 'case_studies') && !isStaticMode) {
+      try {
+        const cl = await api('/api/admin/cloud/status');
+        gatewayBannerHtml = `
+          <div class="bg-dark-surface border ${cl.configured ? 'border-tanzania-green/60' : 'border-tanzania-gold/60'} rounded-md p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full ${cl.configured ? 'bg-tanzania-green' : 'bg-tanzania-gold'}"></span>
+                <div>
+                  <div class="font-display font-bold text-sm">
+                    Permanent Image Lock: ${cl.configured ? 'CLOUD SYNC ACTIVE (SURVIVES REFRESH &amp; REDEPLOY)' : 'SQLITE ONLY (ADD GITHUB TOKEN FOR REDEPLOY LOCK)'}
+                  </div>
+                  <div class="font-mono text-xs text-dark-muted">
+                    Locked Media: ${Number(cl.media_count || 0)} · Repo: ${esc(cl.repo)}@${esc(cl.branch)} · Attached images cannot be deleted accidentally.${cl.last_sync_at ? ` · Last sync: ${esc(cl.last_sync_at.replace('T', ' ').slice(0, 19))}` : ''}
+                  </div>
+                  ${cl.last_sync_error ? `<div class="font-mono text-[11px] text-red-300 mt-0.5">Last Sync Note: ${esc(cl.last_sync_error)}</div>` : ''}
+                </div>
+              </div>
+              ${cl.configured ? `<button type="button" id="cloud-sync-now-btn" class="px-3 py-1.5 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white">SYNC ALL TO CLOUD NOW</button>` : ''}
+            </div>
+            <form id="cloud-lock-form" class="pt-3 border-t border-dark-border flex flex-wrap items-center gap-2">
+              <input id="cloud-token-input" type="password" placeholder="${cl.configured ? `GitHub Token (${esc(cl.masked_token)}) — paste new to update` : 'Paste GitHub Fine-Grained / Classic Token (Contents: Read & Write)'}" class="flex-1 min-w-[260px] rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+              <button type="submit" class="px-3.5 py-2 rounded-sm bg-ocean-blue text-on-ocean-blue font-mono text-xs font-semibold hover:opacity-90">${cl.configured ? 'UPDATE TOKEN &amp; SYNC' : 'LOCK IMAGES PERMANENTLY'}</button>
             </form>
           </div>
         `;
@@ -1295,6 +1323,35 @@
                 <input id="em-smtp-port" type="number" value="${esc(em.smtp_port || 465)}" placeholder="465" class="w-16 rounded-sm bg-midnight-black border border-dark-border px-2 py-2 text-xs font-mono text-on-midnight-black focus:outline-none">
                 <button type="submit" class="px-3.5 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white shrink-0">SAVE</button>
               </div>
+            </form>
+          </div>
+        `;
+      } catch {
+        gatewayBannerHtml = '';
+      }
+    } else if ((colName === 'directory_entries' || colName === 'case_studies') && !isStaticMode) {
+      try {
+        const cl = await api('/api/admin/cloud/status');
+        gatewayBannerHtml = `
+          <div class="bg-dark-surface border ${cl.configured ? 'border-tanzania-green/60' : 'border-tanzania-gold/60'} rounded-md p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full ${cl.configured ? 'bg-tanzania-green' : 'bg-tanzania-gold'}"></span>
+                <div>
+                  <div class="font-display font-bold text-sm">
+                    Permanent Image Lock: ${cl.configured ? 'CLOUD SYNC ACTIVE (SURVIVES REFRESH &amp; REDEPLOY)' : 'SQLITE ONLY (ADD GITHUB TOKEN FOR REDEPLOY LOCK)'}
+                  </div>
+                  <div class="font-mono text-xs text-dark-muted">
+                    Locked Media: ${Number(cl.media_count || 0)} · Repo: ${esc(cl.repo)}@${esc(cl.branch)} · Attached images cannot be deleted accidentally.${cl.last_sync_at ? ` · Last sync: ${esc(cl.last_sync_at.replace('T', ' ').slice(0, 19))}` : ''}
+                  </div>
+                  ${cl.last_sync_error ? `<div class="font-mono text-[11px] text-red-300 mt-0.5">Last Sync Note: ${esc(cl.last_sync_error)}</div>` : ''}
+                </div>
+              </div>
+              ${cl.configured ? `<button type="button" id="cloud-sync-now-btn" class="px-3 py-1.5 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white">SYNC ALL TO CLOUD NOW</button>` : ''}
+            </div>
+            <form id="cloud-lock-form" class="pt-3 border-t border-dark-border flex flex-wrap items-center gap-2">
+              <input id="cloud-token-input" type="password" placeholder="${cl.configured ? `GitHub Token (${esc(cl.masked_token)}) — paste new to update` : 'Paste GitHub Fine-Grained / Classic Token (Contents: Read & Write)'}" class="flex-1 min-w-[260px] rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+              <button type="submit" class="px-3.5 py-2 rounded-sm bg-ocean-blue text-on-ocean-blue font-mono text-xs font-semibold hover:opacity-90">${cl.configured ? 'UPDATE TOKEN &amp; SYNC' : 'LOCK IMAGES PERMANENTLY'}</button>
             </form>
           </div>
         `;
@@ -1473,6 +1530,35 @@
         toast('Email credentials cleared');
         renderCollection(container, colName);
       });
+    });
+
+    // Wire Permanent Cloud Lock form (directory_entries & case_studies)
+    const cloudLockForm = document.getElementById('cloud-lock-form');
+    if (cloudLockForm) {
+      cloudLockForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tok = document.getElementById('cloud-token-input')?.value.trim();
+        if (!tok) return;
+        try {
+          const res = await api('/api/admin/cloud/config', {
+            method: 'PUT',
+            body: JSON.stringify({ github_token: tok })
+          });
+          toast(res.message || 'Permanent Cloud Lock enabled & synced!');
+          renderCollection(container, colName);
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    }
+    document.getElementById('cloud-sync-now-btn')?.addEventListener('click', async () => {
+      try {
+        const res = await api('/api/admin/cloud/sync', { method: 'POST', body: '{}' });
+        toast(res.message || 'All images synced permanently to cloud!');
+        renderCollection(container, colName);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
     });
 
     document.getElementById('email-test-btn')?.addEventListener('click', async () => {

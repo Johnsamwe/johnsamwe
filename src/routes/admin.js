@@ -5,6 +5,7 @@ const { toNum } = require('../db');
 const { getSessionAdmin, getClientIp, hashPassword } = require('../auth');
 const { getMonitorSnapshot, logAudit } = require('../telemetry');
 const { getSafeEmailStatus, saveEmailConfig, sendInquiryEmail } = require('../mailer');
+const { getSafeCloudStatus, saveCloudConfig, syncMediaFile, syncSnapshot, scheduleSnapshotSync, syncAllToCloud } = require('../cloudSync');
 const {
   readJsonBody,
   cleanStr,
@@ -467,6 +468,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
       ip
     });
 
+    scheduleSnapshotSync(db);
     return sendJson(res, 200, { ok: true, group, value: merged });
   }
 
@@ -502,16 +504,19 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
     const id = toNum(resDb.lastInsertRowid);
     const item = db.prepare('SELECT id, filename, original_name, mime_type, size_bytes, url, alt_text, uploaded_by, created_at FROM media_files WHERE id = ?').get(id);
 
+    const cloudRes = await syncMediaFile(db, { filename: uniqueName, dataBase64: dataB64 });
+    scheduleSnapshotSync(db);
+
     logAudit(db, {
       admin,
       action: 'UPLOAD',
       entityType: 'media_files',
       entityId: id,
-      summary: `Uploaded image ${uniqueName} (${buffer.length} bytes)`,
+      summary: `Uploaded image ${uniqueName} (${buffer.length} bytes${cloudRes.synced ? ', cloud locked' : ''})`,
       ip
     });
 
-    return sendJson(res, 201, { ok: true, item, url });
+    return sendJson(res, 201, { ok: true, item, url, cloud_synced: Boolean(cloudRes.synced) });
   }
 
   const mediaDelMatch = /^\/api\/admin\/media\/(\d+)$/.exec(pathname);
@@ -520,12 +525,36 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
     const row = db.prepare('SELECT * FROM media_files WHERE id = ?').get(id);
     if (!row) return sendJson(res, 404, { ok: false, error: 'Media file not found.' });
 
+    const forceDel = urlObj.searchParams.get('force') === '1';
+    if (!forceDel) {
+      const usages = [];
+      db.prepare('SELECT dir_name FROM directory_entries WHERE image_url = ?').all(row.url)
+        .forEach((d) => usages.push(`Directory "${d.dir_name}"`));
+      db.prepare('SELECT title FROM case_studies WHERE image_url = ?').all(row.url)
+        .forEach((c) => usages.push(`Case Study "${c.title}"`));
+      const idCardRow = db.prepare("SELECT value FROM site_settings WHERE key = 'identity_card'").get();
+      if (idCardRow && safeJsonParse(idCardRow.value, {}).portrait_url === row.url) {
+        usages.push('Identity Card Portrait');
+      }
+      const brandRow = db.prepare("SELECT value FROM site_settings WHERE key = 'brand'").get();
+      if (brandRow && safeJsonParse(brandRow.value, {}).logo_url === row.url) {
+        usages.push('Site Brand Logo');
+      }
+      if (usages.length > 0) {
+        return sendJson(res, 409, {
+          ok: false,
+          error: `Image is locked because it is attached to active content (${usages.join(', ')}). Replace or remove it from that project first.`
+        });
+      }
+    }
+
     const safeFile = path.basename(row.filename);
     const fullPath = path.resolve(UPLOADS_DIR, safeFile);
     if (fullPath.startsWith(path.resolve(UPLOADS_DIR)) && fs.existsSync(fullPath)) {
       fs.unlinkSync(fullPath);
     }
     db.prepare('DELETE FROM media_files WHERE id = ?').run(id);
+    scheduleSnapshotSync(db);
     logAudit(db, {
       admin,
       action: 'DELETE',
@@ -723,7 +752,33 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
     }
 
     logAudit(db, { admin, action: 'RESTORE', entityType: 'system', summary: 'Restored site content from JSON backup', ip });
+    scheduleSnapshotSync(db);
     return sendJson(res, 200, { ok: true, message: 'Backup restored successfully.' });
+  }
+
+  // 6c. Permanent Cloud Lock (GitHub jnology-data branch persistence)
+  if (pathname === '/api/admin/cloud/status' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, ...getSafeCloudStatus(db) });
+  }
+
+  if (pathname === '/api/admin/cloud/config' && req.method === 'PUT') {
+    const body = await readJsonBody(req, 32 * 1024);
+    const nextStatus = saveCloudConfig(db, body);
+    let message = 'Cloud lock configuration updated.';
+    if (nextStatus.configured) {
+      const syncRes = await syncAllToCloud(db);
+      message = `Permanent Cloud Lock active! Synced ${syncRes.media_synced} image(s) and snapshot to ${nextStatus.repo}@${nextStatus.branch}.`;
+    }
+    logAudit(db, { admin, action: 'UPDATE', entityType: 'cloud_sync', summary: message, ip });
+    return sendJson(res, 200, { ok: true, ...getSafeCloudStatus(db), message });
+  }
+
+  if (pathname === '/api/admin/cloud/sync' && req.method === 'POST') {
+    const syncRes = await syncAllToCloud(db);
+    const st = getSafeCloudStatus(db);
+    const message = `Synced ${syncRes.media_synced} image(s) + portfolio snapshot permanently to ${st.repo}@${st.branch}.`;
+    logAudit(db, { admin, action: 'SYNC', entityType: 'cloud_sync', summary: message, ip });
+    return sendJson(res, 200, { ok: true, ...st, ...syncRes, message });
   }
 
   // 6b. Admin Inquiry Email Configuration, Test & Resend
@@ -869,6 +924,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
           summary: `Created ${colName} #${newId} (${record.title || record.dir_name || record.name || record.question || record.client_name || ''})`,
           ip
         });
+        if (colName !== 'inquiries') scheduleSnapshotSync(db);
         return sendJson(res, 201, { ok: true, item: cfg.hydrate(created) });
       } catch (err) {
         return sendJson(res, 400, { ok: false, error: err.message });
@@ -893,6 +949,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
         summary: `Bulk deleted ${deleted} record(s) from ${colName}`,
         ip
       });
+      if (colName !== 'inquiries') scheduleSnapshotSync(db);
       return sendJson(res, 200, { ok: true, deleted });
     }
 
@@ -941,6 +998,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
         ip
       });
 
+      if (colName !== 'inquiries') scheduleSnapshotSync(db);
       return sendJson(res, 200, { ok: true, updated: toNum(r.changes) });
     }
 
@@ -999,6 +1057,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
           summary: `Updated ${colName} #${id} (${record.title || record.dir_name || record.name || record.question || record.client_name || ''})`,
           ip
         });
+        if (colName !== 'inquiries') scheduleSnapshotSync(db);
         return sendJson(res, 200, { ok: true, item: cfg.hydrate(updated) });
       }
 
@@ -1012,6 +1071,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
           summary: `Deleted ${colName} #${id}`,
           ip
         });
+        if (colName !== 'inquiries') scheduleSnapshotSync(db);
         return sendJson(res, 200, { ok: true });
       }
     }

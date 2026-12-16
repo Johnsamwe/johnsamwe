@@ -10,19 +10,21 @@ function toNum(val) {
   return typeof val === 'bigint' ? Number(val) : Number(val || 0);
 }
 
-function initDatabase() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function initDatabase(customPath = DB_PATH) {
+  const targetPath = customPath || DB_PATH;
+  const dir = path.dirname(targetPath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
   }
 
-  const db = new DatabaseSync(DB_PATH);
+  const db = new DatabaseSync(targetPath);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
 
   createSchema(db);
   seedIfEmpty(db);
 
-  return { db, dbPath: DB_PATH };
+  return { db, dbPath: targetPath };
 }
 
 function createSchema(db) {
