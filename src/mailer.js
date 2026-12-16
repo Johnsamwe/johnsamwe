@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const { cleanStr, isValidEmail } = require('./validators');
 
 const DEFAULT_PUBLIC_BASE_URL = 'https://jnology-platform.onrender.com';
-const ALLOWED_PROVIDERS = new Set(['auto', 'smtp', 'resend', 'brevo', 'web3forms', 'form_endpoint', 'formsubmit']);
+const ALLOWED_PROVIDERS = new Set(['auto', 'smtp', 'resend', 'brevo', 'web3forms', 'webhook', 'form_endpoint', 'formsubmit']);
 
 function cleanSecret(raw, { stripSpaces = false } = {}) {
   let s = String(raw || '').trim();
@@ -64,6 +64,7 @@ function getEmailConfig(db) {
   const resendApiKey = getSecret(db, 'RESEND_API_KEY', { stripSpaces: true }).value || '';
   const brevoApiKey = getSecret(db, 'BREVO_API_KEY', { stripSpaces: true }).value || '';
   const web3formsKey = getSecret(db, 'WEB3FORMS_ACCESS_KEY', { stripSpaces: true }).value || '';
+  const emailWebhookUrl = getSecret(db, 'EMAIL_WEBHOOK_URL').value || '';
   const formEndpoint = cleanStr(contact.form_endpoint || '', 400);
 
   return {
@@ -78,20 +79,23 @@ function getEmailConfig(db) {
     resend_api_key: resendApiKey,
     brevo_api_key: brevoApiKey,
     web3forms_access_key: web3formsKey,
+    email_webhook_url: emailWebhookUrl,
     form_endpoint: formEndpoint
   };
 }
 
 function resolveTransport(cfg) {
   if (cfg.provider !== 'auto') return cfg.provider;
+  // Prefer HTTPS port-443 APIs on Render Free Tier (outbound SMTP 465/587 is blocked on free web services)
+  if (cfg.resend_api_key) return 'resend';
+  if (cfg.brevo_api_key) return 'brevo';
+  if (cfg.web3forms_access_key) return 'web3forms';
+  if (cfg.email_webhook_url) return 'webhook';
+  if (cfg.form_endpoint) return 'form_endpoint';
   if (cfg.smtp_host && cfg.smtp_user && cfg.smtp_pass) return 'smtp';
   if (cfg.smtp_host && (cfg.smtp_host === '127.0.0.1' || cfg.smtp_host === 'localhost') && cfg.smtp_port !== 465 && cfg.smtp_port !== 587) {
     return 'smtp';
   }
-  if (cfg.resend_api_key) return 'resend';
-  if (cfg.brevo_api_key) return 'brevo';
-  if (cfg.web3forms_access_key) return 'web3forms';
-  if (cfg.form_endpoint) return 'form_endpoint';
   return 'formsubmit';
 }
 
@@ -113,6 +117,8 @@ function getSafeEmailStatus(db) {
     resend_configured: Boolean(cfg.resend_api_key),
     brevo_configured: Boolean(cfg.brevo_api_key),
     web3forms_configured: Boolean(cfg.web3forms_access_key),
+    webhook_configured: Boolean(cfg.email_webhook_url),
+    webhook_preview: maskSecret(cfg.email_webhook_url),
     form_endpoint_configured: Boolean(cfg.form_endpoint)
   };
 }
@@ -129,7 +135,7 @@ function saveEmailConfig(db, body) {
     [
       'EMAIL_TO', 'EMAIL_PROVIDER', 'SMTP_HOST', 'SMTP_PORT',
       'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM',
-      'RESEND_API_KEY', 'BREVO_API_KEY', 'WEB3FORMS_ACCESS_KEY'
+      'RESEND_API_KEY', 'BREVO_API_KEY', 'WEB3FORMS_ACCESS_KEY', 'EMAIL_WEBHOOK_URL'
     ].forEach((k) => del.run(k));
     return getSafeEmailStatus(db);
   }
@@ -176,7 +182,7 @@ function saveEmailConfig(db, body) {
   }
 
   if (body.smtp_user !== undefined) {
-    const u = cleanStr(body.smtp_user, 180);
+    const u = cleanSecret(body.smtp_user, { stripSpaces: true });
     if (u) upsert.run('SMTP_USER', u, now);
     else del.run('SMTP_USER');
   }
@@ -206,6 +212,16 @@ function saveEmailConfig(db, body) {
   if (body.clear_web3forms_key) del.run('WEB3FORMS_ACCESS_KEY');
   else if (body.web3forms_access_key !== undefined && String(body.web3forms_access_key).trim() !== '') {
     upsert.run('WEB3FORMS_ACCESS_KEY', cleanSecret(body.web3forms_access_key, { stripSpaces: true }), now);
+  }
+
+  if (body.clear_webhook_url) {
+    del.run('EMAIL_WEBHOOK_URL');
+  } else if (body.email_webhook_url !== undefined && String(body.email_webhook_url).trim() !== '') {
+    const wh = String(body.email_webhook_url).trim();
+    if (!/^https?:\/\/[^/]+/i.test(wh)) {
+      throw Object.assign(new Error('Webhook / Apps Script URL must start with http:// or https://.'), { statusCode: 400 });
+    }
+    upsert.run('EMAIL_WEBHOOK_URL', wh, now);
   }
 
   return getSafeEmailStatus(db);
@@ -344,13 +360,28 @@ function buildMimeMessage({ from, to, replyTo, subject, text, html }) {
   return raw.replace(/(^|\r\n)\./g, '$1..');
 }
 
+function formatNetError(err) {
+  const parts = [];
+  if (err?.message) parts.push(err.message);
+  if (Array.isArray(err?.errors) && err.errors.length) {
+    const inner = err.errors.map((e) => e?.message || e?.code || String(e)).filter(Boolean);
+    if (inner.length) parts.push(inner.join('; '));
+  }
+  if (!parts.length && err?.code) parts.push(String(err.code));
+  const joined = parts.join(' | ') || 'Connection failed';
+  if (/ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ECONNRESET/i.test(joined) || /ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH/i.test(String(err?.code || ''))) {
+    return `${joined} — Render Free Tier blocks outbound SMTP ports 465/587. Use an HTTPS email provider instead (Resend API, Brevo API, Web3Forms, or Google Apps Script URL).`;
+  }
+  return joined;
+}
+
 function sendViaSmtp(cfg, mail, inquiry) {
   return new Promise((resolve, reject) => {
     const useImplicitTls = cfg.smtp_port === 465 || process.env.SMTP_SECURE === '1';
     const rejectUnauthorized = process.env.SMTP_INSECURE_TLS !== '1';
     let socket = useImplicitTls
-      ? tls.connect({ host: cfg.smtp_host, port: cfg.smtp_port, servername: cfg.smtp_host, rejectUnauthorized })
-      : net.connect({ host: cfg.smtp_host, port: cfg.smtp_port });
+      ? tls.connect({ host: cfg.smtp_host, port: cfg.smtp_port, servername: cfg.smtp_host, family: 4, rejectUnauthorized })
+      : net.connect({ host: cfg.smtp_host, port: cfg.smtp_port, family: 4 });
 
     let buffer = '';
     let settled = false;
@@ -369,8 +400,8 @@ function sendViaSmtp(cfg, mail, inquiry) {
 
     const attachListeners = (sock) => {
       sock.setTimeout(12000);
-      sock.on('timeout', () => fail(new Error('SMTP connection timed out (12s).')));
-      sock.on('error', (err) => fail(new Error(`SMTP network error: ${err.message}`)));
+      sock.on('timeout', () => fail(new Error('SMTP connection timed out (12s) — Render Free Tier blocks outbound SMTP ports 465/587. Use an HTTPS email provider instead (Resend API, Brevo API, Web3Forms, or Google Apps Script URL).')));
+      sock.on('error', (err) => fail(new Error(`SMTP network error: ${formatNetError(err)}`)));
       sock.on('close', () => {
         if (!settled && waiters.length) {
           fail(new Error('SMTP connection closed unexpectedly.'));
@@ -539,6 +570,38 @@ async function sendViaWeb3Forms(cfg, mail, inquiry) {
   return { sent: true, provider: 'web3forms', recipient: cfg.recipient_email };
 }
 
+async function sendViaWebhook(cfg, mail, inquiry) {
+  if (!cfg.email_webhook_url) throw new Error('EMAIL_WEBHOOK_URL is not configured.');
+  const resp = await fetch(cfg.email_webhook_url, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({
+      to: cfg.recipient_email,
+      replyTo: inquiry.email,
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html,
+      inquiry: {
+        id: inquiry.id || 0,
+        name: inquiry.name,
+        email: inquiry.email,
+        phone: inquiry.phone || '',
+        service: inquiry.service,
+        budget: inquiry.budget || '',
+        currency: inquiry.currency || 'TZS',
+        message: inquiry.message,
+        created_at: inquiry.created_at || new Date().toISOString()
+      }
+    })
+  });
+  if (!resp.ok) {
+    const errTxt = await resp.text().catch(() => '');
+    throw new Error(`Email webhook failed (${resp.status}): ${cleanStr(errTxt, 160)}`);
+  }
+  return { sent: true, provider: 'webhook', recipient: cfg.recipient_email };
+}
+
 async function sendViaFormEndpoint(cfg, inquiry) {
   if (!cfg.form_endpoint) throw new Error('Form endpoint URL is not configured.');
   const resp = await fetch(cfg.form_endpoint, {
@@ -611,6 +674,7 @@ async function sendInquiryEmail(db, inquiry, req, { allowLocalExternal = false }
     if (transport === 'resend') return await sendViaResend(cfg, mail, inquiry);
     if (transport === 'brevo') return await sendViaBrevo(cfg, mail, inquiry);
     if (transport === 'web3forms') return await sendViaWeb3Forms(cfg, mail, inquiry);
+    if (transport === 'webhook') return await sendViaWebhook(cfg, mail, inquiry);
     if (transport === 'form_endpoint') return await sendViaFormEndpoint(cfg, inquiry);
     return await sendViaFormSubmit(cfg, mail, inquiry, baseUrl);
   } catch (err) {
@@ -619,7 +683,7 @@ async function sendInquiryEmail(db, inquiry, req, { allowLocalExternal = false }
       skipped: false,
       provider: transport,
       recipient: cfg.recipient_email,
-      error: cleanStr(err?.message || 'Email delivery failed.', 400)
+      error: cleanStr(err?.message || 'Email delivery failed.', 500)
     };
   }
 }
