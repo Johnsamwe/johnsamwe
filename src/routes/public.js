@@ -28,11 +28,17 @@ async function handlePublicRoutes(req, res, pathname, { db, sendJson }) {
       .map((s) => ({ ...s, bullets: safeJsonParse(s.bullets_json, []) }));
 
     const case_studies = db.prepare('SELECT * FROM case_studies WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC').all()
-      .map((c) => ({
-        ...c,
-        badges: safeJsonParse(c.badges_json, []),
-        features: safeJsonParse(c.features_json, [])
-      }));
+      .map((c) => {
+        const showLink = Number(c.show_link ?? 1) === 1 ? 1 : 0;
+        return {
+          ...c,
+          show_link: showLink,
+          demo_url: showLink ? c.demo_url : '',
+          repo_url: showLink ? c.repo_url : '',
+          badges: safeJsonParse(c.badges_json, []),
+          features: safeJsonParse(c.features_json, [])
+        };
+      });
 
     const verifications = db.prepare('SELECT * FROM verifications WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC').all();
     const directory_entries = db.prepare('SELECT * FROM directory_entries WHERE is_visible = 1 ORDER BY sort_order ASC, id ASC').all();

@@ -67,7 +67,7 @@
         { key: 'case_label', label: 'Case', mono: true },
         { key: 'title', label: 'Title', bold: true },
         { key: 'category', label: 'Category', mono: true },
-        { key: 'stack', label: 'Stack', mono: true },
+        { key: 'demo_url', label: 'Project Link', type: 'case_link' },
         { key: 'is_visible', label: 'Status', type: 'bool_vis' }
       ],
       fields: [
@@ -83,7 +83,8 @@
         { name: 'stack', label: 'Tech Stack', placeholder: 'PHP · MySQL · JS' },
         { name: 'status', label: 'Project Status', placeholder: 'PORTFOLIO ARCHIVE' },
         { name: 'domain', label: 'Display Domain', placeholder: 'project.jnology.tz' },
-        { name: 'demo_url', label: 'Live Demo URL (optional)' },
+        { name: 'demo_url', label: 'Project Link / Live URL', placeholder: 'https://your-project.com' },
+        { name: 'show_link', label: 'Show Project Link on User Site (uncheck to hide)', type: 'checkbox', default: true },
         { name: 'image_url', label: 'Screenshot Image URL', type: 'image_upload' },
         { name: 'image_caption', label: 'Figure Caption' },
         { name: 'sort_order', label: 'Sort Order', type: 'number', default: 1 },
@@ -1211,6 +1212,22 @@
           </button>
         `;
       }
+      if (col.type === 'case_link') {
+        if (!val) {
+          return `<span class="px-2 py-0.5 rounded-sm bg-midnight-black border border-dark-border text-dark-muted font-mono text-[10px]">NO LINK</span>`;
+        }
+        const visible = Number(row.show_link ?? 1) === 1;
+        return `
+          <div class="inline-flex items-center gap-1.5">
+            <a href="${esc(val)}" target="_blank" rel="noopener noreferrer" title="${esc(val)}" class="px-2 py-0.5 rounded-sm font-mono text-[10px] ${visible ? 'bg-tanzania-green/20 text-tanzania-green' : 'bg-tanzania-gold/20 text-tanzania-gold'} hover:underline">
+              ${visible ? 'VISIBLE' : 'HIDDEN'}
+            </a>
+            <button type="button" data-toggle-case-link="${row.id}" data-next-show="${visible ? '0' : '1'}" title="${visible ? 'Hide link on user side' : 'Show link on user side'}" class="px-2 py-0.5 rounded-sm border border-dark-border bg-midnight-black font-mono text-[10px] text-dark-muted hover:text-white hover:border-ocean-blue">
+              ${visible ? 'HIDE' : 'SHOW'}
+            </button>
+          </div>
+        `;
+      }
       if (col.type === 'date') {
         return `<span class="font-mono text-xs text-dark-muted">${esc(String(val || '').slice(0, 10))}</span>`;
       }
@@ -1559,6 +1576,23 @@
       } catch (err) {
         toast(err.message, 'error');
       }
+    });
+
+    container.querySelectorAll('[data-toggle-case-link]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number.parseInt(btn.getAttribute('data-toggle-case-link'), 10);
+        const nextShow = Number.parseInt(btn.getAttribute('data-next-show'), 10);
+        try {
+          await api(`/api/admin/${colName}/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ show_link: nextShow })
+          });
+          toast(nextShow ? 'Project link is now visible to users' : 'Project link hidden from user site');
+          renderCollection(container, colName);
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
     });
 
     document.getElementById('email-test-btn')?.addEventListener('click', async () => {

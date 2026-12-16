@@ -136,6 +136,10 @@ const COLLECTIONS = {
       const features = body.features !== undefined
         ? cleanArray(body.features, 20, 80)
         : (existing ? safeJsonParse(existing.features_json, []) : []);
+      let demoUrl = cleanStr(body.demo_url ?? existing?.demo_url, 400);
+      if (demoUrl && !/^(https?:\/\/|\/|#)/i.test(demoUrl)) {
+        demoUrl = `https://${demoUrl}`;
+      }
       return {
         case_label: cleanStr(body.case_label ?? existing?.case_label, 40, 'CASE 01'),
         slug: slugify(body.slug ?? existing?.slug ?? title, 'case-study'),
@@ -149,8 +153,9 @@ const COLLECTIONS = {
         stack: cleanStr(body.stack ?? existing?.stack, 220),
         status: cleanStr(body.status ?? existing?.status, 80, 'PORTFOLIO ARCHIVE'),
         domain: cleanStr(body.domain ?? existing?.domain, 160),
-        demo_url: cleanStr(body.demo_url ?? existing?.demo_url, 400),
+        demo_url: demoUrl,
         repo_url: cleanStr(body.repo_url ?? existing?.repo_url, 400),
+        show_link: cleanBoolInt(body.show_link ?? existing?.show_link, 1),
         image_url: cleanStr(body.image_url ?? existing?.image_url, 500),
         image_caption: cleanStr(body.image_caption ?? existing?.image_caption, 200),
         placeholder_icon: cleanStr(body.placeholder_icon ?? existing?.placeholder_icon, 50, 'photo_library'),
@@ -159,7 +164,7 @@ const COLLECTIONS = {
         sort_order: cleanInt(body.sort_order ?? existing?.sort_order, 0, 0, 10000)
       };
     },
-    bulkPatchFields: ['is_visible', 'category']
+    bulkPatchFields: ['is_visible', 'show_link', 'category']
   },
   verifications: {
     table: 'verifications',
@@ -728,12 +733,12 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
         const placeholders = columns.map(() => '?').join(', ');
         const stmt = db.prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`);
         for (const r of rows) {
-          stmt.run(...columns.map((c) => (r[c] !== undefined ? r[c] : (c === 'created_at' || c === 'updated_at' ? now : ''))));
+          stmt.run(...columns.map((c) => (r[c] !== undefined ? r[c] : (c === 'show_link' ? 1 : (c === 'created_at' || c === 'updated_at' ? now : '')))));
         }
       };
 
       restoreTable('services', backup.services, ['id', 'code', 'tone', 'icon', 'title', 'description', 'bullets_json', 'stack', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
-      restoreTable('case_studies', backup.case_studies, ['id', 'case_label', 'slug', 'category', 'badges_json', 'title', 'summary', 'problem', 'solution', 'features_json', 'stack', 'status', 'domain', 'demo_url', 'repo_url', 'image_url', 'image_caption', 'placeholder_icon', 'placeholder_path', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
+      restoreTable('case_studies', backup.case_studies, ['id', 'case_label', 'slug', 'category', 'badges_json', 'title', 'summary', 'problem', 'solution', 'features_json', 'stack', 'status', 'domain', 'demo_url', 'repo_url', 'show_link', 'image_url', 'image_caption', 'placeholder_icon', 'placeholder_path', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('verifications', backup.verifications, ['id', 'record_code', 'badge', 'tone', 'quote', 'client_name', 'organization', 'position', 'project_ref', 'record_date', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('directory_entries', backup.directory_entries, ['id', 'entry_key', 'display_id', 'dir_name', 'tree_tag', 'tone', 'status', 'description', 'category', 'stack', 'updated_label', 'repo_info', 'target_link', 'image_url', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('engagements', backup.engagements, ['id', 'code', 'badge', 'tone', 'title', 'description', 'deliverables', 'ideal_client', 'cta_label', 'service_select', 'price_tzs', 'price_usd', 'is_featured', 'is_visible', 'sort_order', 'created_at', 'updated_at']);

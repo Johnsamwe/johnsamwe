@@ -392,6 +392,8 @@
              </p>
            </div>`;
 
+      const canShowLink = Boolean(c.demo_url) && Number(c.show_link ?? 1) === 1;
+
       const textCol = `
         <div class="lg:col-span-6 ${reversed ? 'order-1 lg:order-2' : ''} flex flex-col gap-gutter-md">
           <div class="flex flex-wrap items-center gap-gutter-sm">
@@ -421,6 +423,14 @@
               <span class="font-mono text-mono-sm text-secondary-text">STACK: ${esc(c.stack)}</span>
               <span class="font-mono text-mono-sm text-primary-deep">STATUS: ${esc(c.status)}</span>
             </div>
+            ${canShowLink ? `
+              <div class="pt-gutter-md flex flex-wrap items-center gap-gutter-sm">
+                <a href="${esc(safeHref(c.demo_url))}" target="_blank" rel="noopener noreferrer" class="tz-btn-premier inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-label text-label-md hover:bg-primary-deep hover:text-white transition-colors">
+                  <span>VISIT PROJECT</span>
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">open_in_new</span>
+                </a>
+              </div>
+            ` : ''}
           </div>
         </div>
       `;
@@ -443,7 +453,7 @@
             ${previewBody}
             <figcaption class="px-gutter-md py-2.5 bg-warm-ivory font-mono text-mono-sm text-secondary-text flex items-center justify-between gap-2">
               <span>${esc(c.image_caption || c.title)}</span>
-              <span>${c.demo_url ? `<a href="${esc(safeHref(c.demo_url))}" target="_blank" class="text-primary-deep hover:underline">LIVE DEMO ↗</a>` : 'DEMO / REPO: ON REQUEST'}</span>
+              <span>${canShowLink ? `<a href="${esc(safeHref(c.demo_url))}" target="_blank" rel="noopener noreferrer" class="text-primary-deep font-semibold hover:underline">LIVE PROJECT ↗</a>` : 'DEMO / REPO: ON REQUEST'}</span>
             </figcaption>
           </figure>
         </div>
@@ -487,11 +497,13 @@
     const bodyEl = document.getElementById('lightbox-body');
     if (!modal || !titleEl || !bodyEl) return;
 
+    const canShowLink = Boolean(item.demo_url) && Number(item.show_link ?? 1) === 1;
     titleEl.textContent = `${item.case_label} — ${item.title}`;
     if (item.image_url) {
       bodyEl.innerHTML = `
-        <img src="${esc(item.image_url)}" alt="${esc(item.title)}" decoding="async" class="max-h-[80vh] w-auto max-w-full object-contain rounded-sm border border-dark-border bg-midnight-black">
+        <img src="${esc(item.image_url)}" alt="${esc(item.title)}" decoding="async" class="max-h-[75vh] w-auto max-w-full object-contain rounded-sm border border-dark-border bg-midnight-black">
         <p class="font-body text-body-sm text-dark-muted max-w-2xl">${esc(item.image_caption || item.summary || '')}</p>
+        ${canShowLink ? `<a href="${esc(safeHref(item.demo_url))}" target="_blank" rel="noopener noreferrer" class="tz-btn-premier inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-label text-label-md hover:bg-primary-deep hover:text-white transition-colors"><span>OPEN LIVE PROJECT</span><span class="material-symbols-outlined text-body-md" aria-hidden="true">open_in_new</span></a>` : ''}
       `;
     } else {
       bodyEl.innerHTML = `
@@ -1346,7 +1358,10 @@
     return {
       settings: raw.settings || {},
       services: sortAsc(raw.services).filter((x) => x.is_visible !== 0),
-      case_studies: sortAsc(raw.case_studies).filter((x) => x.is_visible !== 0),
+      case_studies: sortAsc(raw.case_studies).filter((x) => x.is_visible !== 0).map((x) => {
+        const showLink = Number(x.show_link ?? 1) === 1 ? 1 : 0;
+        return { ...x, show_link: showLink, demo_url: showLink ? x.demo_url : '', repo_url: showLink ? x.repo_url : '' };
+      }),
       verifications: sortAsc(raw.verifications).filter((x) => x.is_visible !== 0),
       directory_entries: sortAsc(raw.directory_entries).filter((x) => x.is_visible !== 0),
       engagements: sortAsc(raw.engagements).filter((x) => x.is_visible !== 0),

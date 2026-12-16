@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generated_at": "2026-12-16T08:18:45.593Z",
+  "generated_at": "2026-12-16T11:26:29.258Z",
   "settings": {
     "brand": {
       "name": "JNOLOGY",
@@ -142,6 +142,11 @@
       "maintenance_message": "JNOLOGY is performing scheduled system updates. Please email jnology3@gmail.com for urgent project inquiries.",
       "enable_help_widget": true,
       "default_currency": "TZS"
+    },
+    "cloud_meta": {
+      "last_sync_at": "2026-12-16T10:16:21.761Z",
+      "last_sync_error": "",
+      "updated_at": "2026-12-16T10:16:21.783Z"
     }
   },
   "services": [
@@ -285,6 +290,7 @@
       "sort_order": 1,
       "created_at": "2026-12-15T20:45:39.593Z",
       "updated_at": "2026-12-15T20:45:39.593Z",
+      "show_link": 1,
       "badges": [
         "TOURISM & HOSPITALITY",
         "PLATFORM BUILD"
@@ -321,6 +327,7 @@
       "sort_order": 2,
       "created_at": "2026-12-15T20:45:39.593Z",
       "updated_at": "2026-12-15T20:45:39.593Z",
+      "show_link": 1,
       "badges": [
         "DIGITAL MARKETPLACE",
         "E-COMMERCE"
@@ -356,6 +363,7 @@
       "sort_order": 3,
       "created_at": "2026-12-15T20:45:39.593Z",
       "updated_at": "2026-12-15T20:45:39.593Z",
+      "show_link": 1,
       "badges": [
         "BUSINESS SYSTEMS"
       ],
@@ -389,6 +397,7 @@
       "sort_order": 4,
       "created_at": "2026-12-15T20:45:39.593Z",
       "updated_at": "2026-12-15T20:45:39.593Z",
+      "show_link": 1,
       "badges": [
         "COMMUNITY PLATFORM"
       ],
@@ -451,7 +460,7 @@
       "is_visible": 1,
       "sort_order": 1,
       "created_at": "2026-12-15T20:45:39.593Z",
-      "updated_at": "2026-12-16T06:01:39.668Z",
+      "updated_at": "2026-12-16T11:12:11.109Z",
       "image_url": ""
     },
     {

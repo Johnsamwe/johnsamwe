@@ -89,6 +89,7 @@ function createSchema(db) {
       domain TEXT NOT NULL DEFAULT '',
       demo_url TEXT NOT NULL DEFAULT '',
       repo_url TEXT NOT NULL DEFAULT '',
+      show_link INTEGER NOT NULL DEFAULT 1,
       image_url TEXT NOT NULL DEFAULT '',
       image_caption TEXT NOT NULL DEFAULT '',
       placeholder_icon TEXT NOT NULL DEFAULT 'photo_library',
@@ -297,6 +298,10 @@ function createSchema(db) {
   }
   if (!inqCols.includes('email_error')) {
     db.exec("ALTER TABLE inquiries ADD COLUMN email_error TEXT NOT NULL DEFAULT '';");
+  }
+  const caseCols = db.prepare('PRAGMA table_info(case_studies)').all().map((c) => c.name);
+  if (!caseCols.includes('show_link')) {
+    db.exec('ALTER TABLE case_studies ADD COLUMN show_link INTEGER NOT NULL DEFAULT 1;');
   }
   const idRow = db.prepare("SELECT value FROM site_settings WHERE key = 'identity_card'").get();
   if (idRow && idRow.value && idRow.value.includes('lh3.googleusercontent.com/aida/')) {
