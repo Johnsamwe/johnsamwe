@@ -1,5 +1,5 @@
 {
-  "exported_at": "2026-12-16T10:55:14.482Z",
+  "exported_at": "2026-12-16T10:55:53.354Z",
   "version": "1.1",
   "site_settings": {
     "brand": {
@@ -44,7 +44,7 @@
       "full_name": "John Samweli Semkuruto",
       "role_title": "Independent Technology Professional",
       "availability_text": "ACCEPTING PROJECTS",
-      "portrait_url": "assets/image/jnology-logo.jpg",
+      "portrait_url": "/uploads/file-0000000067508211b9d13db848d87649-cropped-664f6f3b4e67.jpg",
       "specialization": "Software & Business Systems",
       "location": "Tanzania, East Africa",
       "verified_skills": "PHP · JS · MySQL · APIs",
@@ -851,6 +851,17 @@
       "alt_text": "file_0000000067508211b9d13db848d87649-cropped.jpg",
       "uploaded_by": "John Samweli Semkuruto",
       "created_at": "2026-12-16T10:53:41.852Z"
+    },
+    {
+      "id": 6,
+      "filename": "file-0000000067508211b9d13db848d87649-cropped-664f6f3b4e67.jpg",
+      "original_name": "file_0000000067508211b9d13db848d87649-cropped.jpg",
+      "mime_type": "image/jpeg",
+      "size_bytes": 165889,
+      "url": "/uploads/file-0000000067508211b9d13db848d87649-cropped-664f6f3b4e67.jpg",
+      "alt_text": "file_0000000067508211b9d13db848d87649-cropped.jpg",
+      "uploaded_by": "John Samweli Semkuruto",
+      "created_at": "2026-12-16T10:55:49.420Z"
     }
   ]
 }
