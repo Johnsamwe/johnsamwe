@@ -84,19 +84,24 @@ function getEmailConfig(db) {
   };
 }
 
-function resolveTransport(cfg) {
-  if (cfg.provider !== 'auto') return cfg.provider;
-  // Prefer HTTPS port-443 APIs on Render Free Tier (outbound SMTP 465/587 is blocked on free web services)
-  if (cfg.resend_api_key) return 'resend';
-  if (cfg.brevo_api_key) return 'brevo';
-  if (cfg.web3forms_access_key) return 'web3forms';
-  if (cfg.email_webhook_url) return 'webhook';
-  if (cfg.form_endpoint) return 'form_endpoint';
-  if (cfg.smtp_host && cfg.smtp_user && cfg.smtp_pass) return 'smtp';
-  if (cfg.smtp_host && (cfg.smtp_host === '127.0.0.1' || cfg.smtp_host === 'localhost') && cfg.smtp_port !== 465 && cfg.smtp_port !== 587) {
-    return 'smtp';
+function getCandidateTransports(cfg) {
+  if (cfg.provider !== 'auto') return [cfg.provider];
+  const candidates = [];
+  if (cfg.email_webhook_url) candidates.push('webhook');
+  if (cfg.resend_api_key) candidates.push('resend');
+  if (cfg.brevo_api_key) candidates.push('brevo');
+  if (cfg.web3forms_access_key) candidates.push('web3forms');
+  if (cfg.form_endpoint) candidates.push('form_endpoint');
+  if (cfg.smtp_host && cfg.smtp_user && cfg.smtp_pass) candidates.push('smtp');
+  else if (cfg.smtp_host && (cfg.smtp_host === '127.0.0.1' || cfg.smtp_host === 'localhost') && cfg.smtp_port !== 465 && cfg.smtp_port !== 587) {
+    candidates.push('smtp');
   }
-  return 'formsubmit';
+  if (!candidates.length) candidates.push('formsubmit');
+  return candidates;
+}
+
+function resolveTransport(cfg) {
+  return getCandidateTransports(cfg)[0];
 }
 
 function getSafeEmailStatus(db) {
@@ -564,6 +569,9 @@ async function sendViaWeb3Forms(cfg, mail, inquiry) {
     })
   });
   const data = await resp.json().catch(() => ({}));
+  if (resp.status === 403) {
+    throw new Error("Web3Forms blocked server request (403 — Cloudflare restricts free Web3Forms keys on cloud servers). Switch Provider to 'Google Apps Script / Webhook' (or Resend/Brevo).");
+  }
   if (!resp.ok || data.success === false) {
     throw new Error(data.message || `Web3Forms failed (${resp.status})`);
   }
@@ -595,9 +603,12 @@ async function sendViaWebhook(cfg, mail, inquiry) {
       }
     })
   });
+  const respText = await resp.text().catch(() => '');
+  if ((resp.url && resp.url.includes('accounts.google.com')) || /ServiceLogin|<title>.*Sign in/i.test(respText)) {
+    throw new Error('Google Apps Script requires "Who has access: Anyone" in Deploy settings.');
+  }
   if (!resp.ok) {
-    const errTxt = await resp.text().catch(() => '');
-    throw new Error(`Email webhook failed (${resp.status}): ${cleanStr(errTxt, 160)}`);
+    throw new Error(`Email webhook failed (${resp.status}): ${cleanStr(respText, 160)}`);
   }
   return { sent: true, provider: 'webhook', recipient: cfg.recipient_email };
 }
@@ -650,16 +661,26 @@ async function sendViaFormSubmit(cfg, mail, inquiry, baseUrl) {
   return { sent: true, provider: 'formsubmit', recipient: cfg.recipient_email };
 }
 
+async function runSingleTransport(transport, cfg, mail, inquiry, baseUrl) {
+  if (transport === 'smtp') return sendViaSmtp(cfg, mail, inquiry);
+  if (transport === 'resend') return sendViaResend(cfg, mail, inquiry);
+  if (transport === 'brevo') return sendViaBrevo(cfg, mail, inquiry);
+  if (transport === 'web3forms') return sendViaWeb3Forms(cfg, mail, inquiry);
+  if (transport === 'webhook') return sendViaWebhook(cfg, mail, inquiry);
+  if (transport === 'form_endpoint') return sendViaFormEndpoint(cfg, inquiry);
+  return sendViaFormSubmit(cfg, mail, inquiry, baseUrl);
+}
+
 async function sendInquiryEmail(db, inquiry, req, { allowLocalExternal = false } = {}) {
   const cfg = getEmailConfig(db);
-  const transport = resolveTransport(cfg);
+  const candidates = getCandidateTransports(cfg);
   const baseUrl = resolveBaseUrl(req);
   const mail = buildInquiryEmail(inquiry, baseUrl);
 
   const hostHeader = String(req?.headers?.host || '');
   const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(hostHeader);
 
-  if (transport === 'formsubmit' && isLocalHost && !allowLocalExternal && process.env.EMAIL_ALLOW_LOCAL_FORMSUBMIT !== '1') {
+  if (candidates.length === 1 && candidates[0] === 'formsubmit' && isLocalHost && !allowLocalExternal && process.env.EMAIL_ALLOW_LOCAL_FORMSUBMIT !== '1') {
     return {
       sent: false,
       skipped: true,
@@ -669,23 +690,22 @@ async function sendInquiryEmail(db, inquiry, req, { allowLocalExternal = false }
     };
   }
 
-  try {
-    if (transport === 'smtp') return await sendViaSmtp(cfg, mail, inquiry);
-    if (transport === 'resend') return await sendViaResend(cfg, mail, inquiry);
-    if (transport === 'brevo') return await sendViaBrevo(cfg, mail, inquiry);
-    if (transport === 'web3forms') return await sendViaWeb3Forms(cfg, mail, inquiry);
-    if (transport === 'webhook') return await sendViaWebhook(cfg, mail, inquiry);
-    if (transport === 'form_endpoint') return await sendViaFormEndpoint(cfg, inquiry);
-    return await sendViaFormSubmit(cfg, mail, inquiry, baseUrl);
-  } catch (err) {
-    return {
-      sent: false,
-      skipped: false,
-      provider: transport,
-      recipient: cfg.recipient_email,
-      error: cleanStr(err?.message || 'Email delivery failed.', 500)
-    };
+  let firstErr = '';
+  for (const transport of candidates) {
+    try {
+      return await runSingleTransport(transport, cfg, mail, inquiry, baseUrl);
+    } catch (err) {
+      if (!firstErr) firstErr = cleanStr(err?.message || 'Email delivery failed.', 500);
+    }
   }
+
+  return {
+    sent: false,
+    skipped: false,
+    provider: candidates[0],
+    recipient: cfg.recipient_email,
+    error: firstErr || 'Email delivery failed.'
+  };
 }
 
 module.exports = {
