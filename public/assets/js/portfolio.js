@@ -367,11 +367,15 @@
       const hiddenAttr = activeCaseFilter !== 'all' && c.category !== activeCaseFilter ? 'hidden' : '';
       const badges = Array.isArray(c.badges) ? c.badges : [];
       const features = Array.isArray(c.features) ? c.features : [];
-      const hasImage = Boolean(c.image_url);
+      const linkedDir = (siteState?.directory_entries || []).find(
+        (d) => d.image_url && (d.entry_key === c.slug || d.target_link === `#case-${c.slug}`)
+      );
+      const resolvedImage = c.image_url || (linkedDir ? linkedDir.image_url : '');
+      const hasImage = Boolean(resolvedImage);
 
       const previewBody = hasImage
-        ? `<div class="bg-pure-white border-b border-subtle-border overflow-hidden">
-             <img src="${esc(c.image_url)}" alt="${esc(c.title)} preview" class="w-full h-72 object-cover">
+        ? `<div class="bg-midnight-black border-b border-subtle-border overflow-hidden aspect-[16/10] relative group">
+             <img src="${esc(resolvedImage)}" alt="${esc(c.title)} preview" decoding="async" data-case-id="${c.id}" class="lightbox-trigger w-full h-full object-cover cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.02]">
            </div>`
         : `<div class="p-gutter-lg bg-pure-white min-h-[260px] flex flex-col items-center justify-center text-center gap-gutter-sm border-b border-subtle-border">
              <span class="material-symbols-outlined text-display-md text-ocean-blue" aria-hidden="true">${esc(c.placeholder_icon || 'photo_library')}</span>
@@ -458,7 +462,13 @@
         const id = Number.parseInt(btn.getAttribute('data-case-id'), 10);
         const item = cases.find((x) => x.id === id);
         if (!item) return;
-        openLightbox(item);
+        const linkedDir = (siteState?.directory_entries || []).find(
+          (d) => d.image_url && (d.entry_key === item.slug || d.target_link === `#case-${item.slug}`)
+        );
+        openLightbox({
+          ...item,
+          image_url: item.image_url || (linkedDir ? linkedDir.image_url : '')
+        });
         trackEvent('case_study_view', item.title);
       });
     });
@@ -473,8 +483,8 @@
     titleEl.textContent = `${item.case_label} — ${item.title}`;
     if (item.image_url) {
       bodyEl.innerHTML = `
-        <img src="${esc(item.image_url)}" alt="${esc(item.title)}" class="max-h-[65vh] w-auto rounded-sm border border-dark-border">
-        <p class="font-body text-body-sm text-dark-muted max-w-lg">${esc(item.image_caption || item.summary)}</p>
+        <img src="${esc(item.image_url)}" alt="${esc(item.title)}" decoding="async" class="max-h-[80vh] w-auto max-w-full object-contain rounded-sm border border-dark-border bg-midnight-black">
+        <p class="font-body text-body-sm text-dark-muted max-w-2xl">${esc(item.image_caption || item.summary || '')}</p>
       `;
     } else {
       bodyEl.innerHTML = `
@@ -529,6 +539,14 @@
     grid.innerHTML = cards.join('');
   }
 
+  function resolveDirectoryImage(entry) {
+    if (entry.image_url) return entry.image_url;
+    const target = String(entry.target_link || '');
+    const cases = siteState?.case_studies || [];
+    const match = cases.find((c) => c.image_url && (target === `#case-${c.slug}` || c.slug === entry.entry_key));
+    return match ? match.image_url : '';
+  }
+
   function renderDirectory(entries) {
     const treeEl = document.getElementById('directory-tree');
     if (!treeEl) return;
@@ -548,16 +566,49 @@
       setText('dir-repo', entry.repo_info);
       const linkEl = document.getElementById('dir-link');
       if (linkEl) linkEl.setAttribute('href', safeHref(entry.target_link, '#services'));
+
+      const imgWrap = document.getElementById('dir-image-wrap');
+      const imgEl = document.getElementById('dir-image');
+      const zoomBtn = document.getElementById('dir-image-zoom');
+      const resolvedUrl = resolveDirectoryImage(entry);
+      if (imgWrap && imgEl) {
+        if (resolvedUrl) {
+          imgEl.onerror = () => { imgWrap.setAttribute('hidden', ''); };
+          imgEl.src = resolvedUrl;
+          imgEl.alt = `${entry.dir_name} preview`;
+          imgWrap.removeAttribute('hidden');
+          const openPreview = () => {
+            openLightbox({
+              case_label: entry.display_id,
+              title: entry.dir_name,
+              image_url: resolvedUrl,
+              image_caption: entry.description
+            });
+            trackEvent('directory_image_view', entry.dir_name);
+          };
+          imgEl.onclick = openPreview;
+          if (zoomBtn) zoomBtn.onclick = openPreview;
+        } else {
+          imgEl.removeAttribute('src');
+          imgWrap.setAttribute('hidden', '');
+        }
+      }
     };
 
     treeEl.innerHTML = `
       <div class="text-tanzania-green font-semibold py-1">JNOLOGY/</div>
-      ${entries.map((d, i) => `
+      ${entries.map((d, i) => {
+        const hasImg = Boolean(resolveDirectoryImage(d));
+        return `
         <button type="button" data-dir-idx="${i}" class="dir-item text-left px-2 py-1.5 rounded-sm ${i === 0 ? 'bg-midnight-black border-l-2 border-tanzania-green' : ''} text-on-dark-surface flex items-center justify-between gap-2 hover:bg-midnight-black transition-colors">
-          <span><span class="text-dark-muted">|-- </span><span class="${toneTreeTextClass(d.tone)}">${esc(d.dir_name)}</span></span>
-          <span class="text-mono-sm ${d.tone === 'ocean' ? 'text-ocean-blue' : d.tone === 'gold' ? 'text-tanzania-gold' : 'text-dark-muted'}">${esc(d.tree_tag)}</span>
+          <span class="flex items-center gap-1.5 min-w-0">
+            <span class="truncate"><span class="text-dark-muted">|-- </span><span class="${toneTreeTextClass(d.tone)}">${esc(d.dir_name)}</span></span>
+            ${hasImg ? '<span class="material-symbols-outlined text-xs text-tanzania-green shrink-0" title="Project image attached" aria-hidden="true">image</span>' : ''}
+          </span>
+          <span class="text-mono-sm shrink-0 ${d.tone === 'ocean' ? 'text-ocean-blue' : d.tone === 'gold' ? 'text-tanzania-gold' : 'text-dark-muted'}">${esc(d.tree_tag)}</span>
         </button>
-      `).join('')}
+      `;
+      }).join('')}
     `;
 
     selectEntry(entries[0]);

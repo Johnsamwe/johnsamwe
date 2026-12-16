@@ -301,8 +301,7 @@
                   <div class="flex items-center gap-gutter-md">
                     <div
                       class="w-24 h-24 sm:w-28 sm:h-28 rounded-md overflow-hidden border border-dark-border bg-midnight-black shrink-0">
-                      <img id="idcard-portrait"
-                        src="assets/image/jnology-logo.jpg"
+                      <img id="idcard-portrait" src="assets/image/jnology-logo.jpg"
                         alt="Portrait of John Samweli Semkuruto, Founder of JNOLOGY" class="w-full h-full object-cover">
                     </div>
                     <div class="min-w-0">
@@ -537,6 +536,18 @@
                 <h3 id="dir-title" class="font-headline text-headline-md text-on-dark-surface mb-gutter-xs">
                   champion-tour/</h3>
                 <p id="dir-desc" class="font-body text-body-md text-dark-muted mb-gutter-md"></p>
+                <div id="dir-image-wrap" hidden
+                  class="mb-gutter-md rounded-md overflow-hidden border border-dark-border bg-midnight-black">
+                  <div class="relative aspect-video bg-midnight-black overflow-hidden">
+                    <img id="dir-image" src="" alt="Project preview" decoding="async"
+                      class="w-full h-full object-cover cursor-zoom-in">
+                    <button id="dir-image-zoom" type="button"
+                      class="absolute bottom-2 right-2 px-2.5 py-1 rounded-sm bg-midnight-black/85 border border-tanzania-green/70 text-tanzania-green font-mono text-[11px] hover:bg-tanzania-green hover:text-on-tanzania-green inline-flex items-center gap-1 transition-colors">
+                      <span class="material-symbols-outlined text-sm" aria-hidden="true">zoom_in</span>
+                      <span>VIEW FULL HD</span>
+                    </button>
+                  </div>
+                </div>
                 <dl class="divide-y divide-dark-border border-y border-dark-border font-mono text-mono-sm">
                   <div class="py-2 flex justify-between gap-2">
                     <dt class="text-dark-muted">CATEGORY</dt>
@@ -754,7 +765,9 @@
             <div class="pt-gutter-md border-t-2 border-tanzania-green flex flex-col gap-1">
               <h3 class="font-headline text-title-md text-on-midnight-black uppercase">PHONE</h3>
               <span class="font-mono text-mono-sm text-dark-muted uppercase">CALL US</span>
-              <a id="contact-phone-display" href="tel:+255673374041" class="font-body text-body-md text-on-midnight-black hover:text-tanzania-green mt-2">+255 673 374 041 (0673374041)</a>
+              <a id="contact-phone-display" href="tel:+255673374041"
+                class="font-body text-body-md text-on-midnight-black hover:text-tanzania-green mt-2">+255 673 374 041
+                (0673374041)</a>
               <a id="contact-whatsapp-link" href="https://wa.me/255673374041" target="_blank" rel="noopener"
                 class="font-body text-body-sm text-tanzania-green underline">WhatsApp: 0673 374 041</a>
             </div>
@@ -838,7 +851,8 @@
                     <option value="Database Engineering">Database Engineering</option>
                     <option value="Mobile App Development">Mobile App Development</option>
                     <option value="E-Commerce & Marketplace">E-Commerce &amp; Marketplace</option>
-                    <option value="Payment Gateway & Mobile Money Integration">Payment Gateway &amp; Mobile Money Integration</option>
+                    <option value="Payment Gateway & Mobile Money Integration">Payment Gateway &amp; Mobile Money
+                      Integration</option>
                     <option value="IT Infrastructure & Support">IT Infrastructure &amp; Support</option>
                     <option value="API & System Integration">API &amp; System Integration</option>
                     <option value="UI/UX & Digital Experience">UI/UX &amp; Digital Experience</option>
@@ -856,28 +870,43 @@
               <!-- Quick Service Suggestion Chips -->
               <div class="flex flex-wrap items-center gap-1.5" aria-label="Suggested services">
                 <span class="font-mono text-[11px] text-dark-muted mr-1">SUGGESTIONS:</span>
-                <button type="button" data-suggest-service="System Designer & Architecture" class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-tanzania-green hover:border-tanzania-green transition-colors">System Designer</button>
-                <button type="button" data-suggest-service="Custom Business Systems" class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-ocean-blue transition-colors">Business Systems</button>
-                <button type="button" data-suggest-service="Payment Gateway & Mobile Money Integration" class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-gold transition-colors">Mobile Money API</button>
-                <button type="button" data-suggest-service="Mobile App Development" class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-green transition-colors">Mobile App</button>
-                <button type="button" data-suggest-service="AI Automation & Dashboards" class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-ocean-blue transition-colors">AI &amp; Dashboards</button>
+                <button type="button" data-suggest-service="System Designer & Architecture"
+                  class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-tanzania-green hover:border-tanzania-green transition-colors">System
+                  Designer</button>
+                <button type="button" data-suggest-service="Custom Business Systems"
+                  class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-ocean-blue transition-colors">Business
+                  Systems</button>
+                <button type="button" data-suggest-service="Payment Gateway & Mobile Money Integration"
+                  class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-gold transition-colors">Mobile
+                  Money API</button>
+                <button type="button" data-suggest-service="Mobile App Development"
+                  class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-green transition-colors">Mobile
+                  App</button>
+                <button type="button" data-suggest-service="AI Automation & Dashboards"
+                  class="svc-chip px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-ocean-blue transition-colors">AI
+                  &amp; Dashboards</button>
               </div>
 
               <div class="flex flex-col gap-gutter-xs">
                 <label class="flex flex-col gap-gutter-xs">
                   <span class="font-label text-label-md text-on-dark-surface flex items-center justify-between gap-2">
                     <span>Budget range (optional, <span id="form-currency-hint">TZS</span>)</span>
-                    <button type="button" id="toggle-budget-assist" class="font-mono text-[11px] text-tanzania-gold hover:underline">Touch for Smart Budget &amp; Advance Pay ↓</button>
+                    <button type="button" id="toggle-budget-assist"
+                      class="font-mono text-[11px] text-tanzania-gold hover:underline">Touch for Smart Budget &amp;
+                      Advance Pay ↓</button>
                   </span>
-                  <input id="field-budget" name="budget" type="text" placeholder="Tap here for suggested budgets or instant Advance / Donate..."
+                  <input id="field-budget" name="budget" type="text"
+                    placeholder="Tap here for suggested budgets or instant Advance / Donate..."
                     class="w-full rounded-sm bg-midnight-black border border-dark-border px-gutter-md py-2.5 text-body-md text-on-midnight-black placeholder:text-dark-muted focus:border-tanzania-green focus:ring-1 focus:ring-tanzania-green focus:outline-none">
                 </label>
 
                 <!-- Interactive Budget & Advance/Donation Suggestions (expands on touch/focus) -->
-                <div id="budget-assist-panel" hidden class="mt-1 rounded-md bg-midnight-black border border-tanzania-green/60 p-gutter-md flex flex-col gap-gutter-md shadow-lg">
+                <div id="budget-assist-panel" hidden
+                  class="mt-1 rounded-md bg-midnight-black border border-tanzania-green/60 p-gutter-md flex flex-col gap-gutter-md shadow-lg">
                   <div>
                     <div class="flex items-center justify-between gap-2 mb-2">
-                      <span class="font-mono text-[11px] text-tanzania-green uppercase tracking-wider">1. Quick Project Budget Suggestions</span>
+                      <span class="font-mono text-[11px] text-tanzania-green uppercase tracking-wider">1. Quick Project
+                        Budget Suggestions</span>
                       <span class="font-mono text-[11px] text-dark-muted">Tap to fill</span>
                     </div>
                     <div id="budget-range-chips" class="flex flex-wrap gap-1.5"></div>
@@ -886,22 +915,35 @@
                   <div class="pt-3 border-t border-dark-border flex flex-col gap-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <span class="font-mono text-[11px] text-tanzania-gold uppercase tracking-wider block">2. Instant Advance Booking / Support Donation</span>
-                        <p class="font-body text-body-sm text-dark-muted">Lock priority engineering time or support JNOLOGY instantly via Tanzanian Mobile Money.</p>
+                        <span class="font-mono text-[11px] text-tanzania-gold uppercase tracking-wider block">2. Instant
+                          Advance Booking / Support Donation</span>
+                        <p class="font-body text-body-sm text-dark-muted">Lock priority engineering time or support
+                          JNOLOGY instantly via Tanzanian Mobile Money.</p>
                       </div>
                       <div class="flex items-center gap-1.5">
-                        <img src="assets/image/yas.jpg" alt="Mixx by Yas" class="w-8 h-8 rounded-sm object-cover border border-dark-border bg-white">
-                        <img src="assets/image/airtel.jpg" alt="Airtel Money" class="w-8 h-8 rounded-sm object-cover border border-dark-border bg-white">
-                        <img src="assets/image/halotel.jpg" alt="Halopesa" class="w-8 h-8 rounded-sm object-cover border border-dark-border bg-white">
-                        <img src="assets/image/vodacom.jpg" alt="M-Pesa Vodacom" class="w-8 h-8 rounded-sm object-cover border border-dark-border bg-white">
+                        <img src="assets/image/yas.jpg" alt="Mixx by Yas"
+                          class="w-8 h-8 rounded-sm object-cover border border-dark-border bg-white">
+                        <img src="assets/image/airtel.jpg" alt="Airtel Money"
+                          class="w-8 h-8 rounded-sm object-cover border border-dark-border bg-white">
+                        <img src="assets/image/halotel.jpg" alt="Halopesa"
+                          class="w-8 h-8 rounded-sm object-cover border border-dark-border bg-white">
+                        <img src="assets/image/vodacom.jpg" alt="M-Pesa Vodacom"
+                          class="w-8 h-8 rounded-sm object-cover border border-dark-border bg-white">
                       </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <button type="button" data-quick-pay="2000" data-quick-purpose="Donate / Support JNOLOGY" class="quick-pay-chip px-2.5 py-1.5 rounded-sm bg-dark-surface border border-dark-border font-mono text-[11px] text-tanzania-gold hover:border-tanzania-gold">Donate TZS 2,000</button>
-                      <button type="button" data-quick-pay="25000" data-quick-purpose="Priority Consultation Advance" class="quick-pay-chip px-2.5 py-1.5 rounded-sm bg-dark-surface border border-dark-border font-mono text-[11px] text-tanzania-green hover:border-tanzania-green">Consult Advance TZS 25,000</button>
-                      <button type="button" data-quick-pay="50000" data-quick-purpose="Project Advance / Deposit" class="quick-pay-chip px-2.5 py-1.5 rounded-sm bg-dark-surface border border-dark-border font-mono text-[11px] text-ocean-blue hover:border-ocean-blue">Project Deposit TZS 50,000</button>
-                      <button type="button" id="open-payment-from-budget" class="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-bold hover:bg-primary-deep hover:text-white transition-colors">
+                      <button type="button" data-quick-pay="2000" data-quick-purpose="Donate / Support JNOLOGY"
+                        class="quick-pay-chip px-2.5 py-1.5 rounded-sm bg-dark-surface border border-dark-border font-mono text-[11px] text-tanzania-gold hover:border-tanzania-gold">Donate
+                        TZS 2,000</button>
+                      <button type="button" data-quick-pay="25000" data-quick-purpose="Priority Consultation Advance"
+                        class="quick-pay-chip px-2.5 py-1.5 rounded-sm bg-dark-surface border border-dark-border font-mono text-[11px] text-tanzania-green hover:border-tanzania-green">Consult
+                        Advance TZS 25,000</button>
+                      <button type="button" data-quick-pay="50000" data-quick-purpose="Project Advance / Deposit"
+                        class="quick-pay-chip px-2.5 py-1.5 rounded-sm bg-dark-surface border border-dark-border font-mono text-[11px] text-ocean-blue hover:border-ocean-blue">Project
+                        Deposit TZS 50,000</button>
+                      <button type="button" id="open-payment-from-budget"
+                        class="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-bold hover:bg-primary-deep hover:text-white transition-colors">
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">payments</span>
                         <span>PAY / DONATE NOW</span>
                       </button>
@@ -923,7 +965,8 @@
 
               <div class="flex flex-wrap items-center justify-between gap-gutter-md pt-1">
                 <span class="font-mono text-mono-sm text-dark-muted">DIRECT TO: <span
-                    id="form-direct-email">jnology3@gmail.com</span> · <span class="text-tanzania-gold">0673 374 041</span></span>
+                    id="form-direct-email">jnology3@gmail.com</span> · <span class="text-tanzania-gold">0673 374
+                    041</span></span>
                 <div class="flex flex-wrap items-center gap-2">
                   <button id="open-payment-inline-btn" type="button"
                     class="inline-flex items-center justify-center gap-1.5 px-4 py-3.5 rounded-sm border border-tanzania-gold bg-midnight-black text-tanzania-gold font-label text-label-md hover:bg-tanzania-gold hover:text-on-tanzania-gold transition-colors duration-state-change">
@@ -1010,7 +1053,7 @@
   <!-- Screenshot Lightbox Modal -->
   <div id="lightbox-modal" hidden role="dialog" aria-modal="true" aria-labelledby="lightbox-title"
     class="fixed inset-0 z-50 bg-midnight-black/90 flex items-center justify-center p-4">
-    <div class="bg-dark-surface border border-dark-border rounded-lg max-w-3xl w-full overflow-hidden shadow-2xl">
+    <div class="bg-dark-surface border border-dark-border rounded-lg max-w-5xl w-full overflow-hidden shadow-2xl">
       <div class="px-gutter-lg py-gutter-md border-b border-dark-border flex items-center justify-between">
         <h3 id="lightbox-title" class="font-mono text-mono-md text-on-dark-surface">Preview</h3>
         <button id="lightbox-close" type="button" aria-label="Close preview"
@@ -1060,9 +1103,12 @@
     <span class="relative inline-flex items-center justify-center w-9 h-9">
       <svg class="w-9 h-9 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
         <circle cx="18" cy="18" r="15" fill="none" stroke="#2A3542" stroke-width="2.5"></circle>
-        <circle id="back-top-ring" cx="18" cy="18" r="15" fill="none" stroke="#159B55" stroke-width="2.5" stroke-dasharray="94.25" stroke-dashoffset="94.25" stroke-linecap="round"></circle>
+        <circle id="back-top-ring" cx="18" cy="18" r="15" fill="none" stroke="#159B55" stroke-width="2.5"
+          stroke-dasharray="94.25" stroke-dashoffset="94.25" stroke-linecap="round"></circle>
       </svg>
-      <span class="material-symbols-outlined text-base text-tanzania-green absolute group-hover:-translate-y-0.5 transition-transform" aria-hidden="true">north</span>
+      <span
+        class="material-symbols-outlined text-base text-tanzania-green absolute group-hover:-translate-y-0.5 transition-transform"
+        aria-hidden="true">north</span>
     </span>
     <span class="font-mono text-[11px] tracking-wider uppercase text-dark-muted group-hover:text-white">TOP</span>
   </button>
@@ -1070,12 +1116,16 @@
   <!-- Snippe Mobile Money Instant Checkout & Donation Modal -->
   <div id="payment-modal" hidden role="dialog" aria-modal="true" aria-labelledby="payment-modal-title"
     class="fixed inset-0 z-50 bg-midnight-black/85 flex items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-dark-surface border border-dark-border rounded-lg max-w-xl w-full overflow-hidden shadow-2xl my-auto">
+    <div
+      class="bg-dark-surface border border-dark-border rounded-lg max-w-xl w-full overflow-hidden shadow-2xl my-auto">
       <div class="tz-tri-bar h-1.5 w-full" aria-hidden="true"></div>
-      <div class="px-gutter-lg py-gutter-md bg-dark-surface-elevated border-b border-dark-border flex items-center justify-between">
+      <div
+        class="px-gutter-lg py-gutter-md bg-dark-surface-elevated border-b border-dark-border flex items-center justify-between">
         <div>
-          <span class="font-mono text-[11px] text-tanzania-gold uppercase tracking-widest">SNIPPE SECURE MOBILE MONEY</span>
-          <h3 id="payment-modal-title" class="font-headline text-title-lg text-on-dark-surface">Instant Advance Pay &amp; Donation</h3>
+          <span class="font-mono text-[11px] text-tanzania-gold uppercase tracking-widest">SNIPPE SECURE MOBILE
+            MONEY</span>
+          <h3 id="payment-modal-title" class="font-headline text-title-lg text-on-dark-surface">Instant Advance Pay
+            &amp; Donation</h3>
         </div>
         <button id="payment-modal-close" type="button" aria-label="Close payment modal"
           class="w-9 h-9 rounded-sm border border-dark-border text-on-dark-surface hover:border-tanzania-green inline-flex items-center justify-center">
@@ -1091,20 +1141,27 @@
             <span id="pay-network-detected" class="font-mono text-[11px] text-tanzania-green">Tigo / Mixx by Yas</span>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="Mobile money operator">
-            <button type="button" data-provider="mixx_by_yas" class="pay-provider-card p-2 rounded-md border-2 border-tanzania-green bg-midnight-black flex flex-col items-center gap-1.5 text-center transition-all">
-              <img src="assets/image/yas.jpg" alt="Mixx by Yas / Tigo" class="w-14 h-10 object-cover rounded-sm bg-white">
+            <button type="button" data-provider="mixx_by_yas"
+              class="pay-provider-card p-2 rounded-md border-2 border-tanzania-green bg-midnight-black flex flex-col items-center gap-1.5 text-center transition-all">
+              <img src="assets/image/yas.jpg" alt="Mixx by Yas / Tigo"
+                class="w-14 h-10 object-cover rounded-sm bg-white">
               <span class="font-mono text-[11px] text-on-dark-surface font-semibold">Tigo / Yas</span>
             </button>
-            <button type="button" data-provider="airtel_money" class="pay-provider-card p-2 rounded-md border border-dark-border bg-midnight-black flex flex-col items-center gap-1.5 text-center hover:border-ocean-blue transition-all">
+            <button type="button" data-provider="airtel_money"
+              class="pay-provider-card p-2 rounded-md border border-dark-border bg-midnight-black flex flex-col items-center gap-1.5 text-center hover:border-ocean-blue transition-all">
               <img src="assets/image/airtel.jpg" alt="Airtel Money" class="w-14 h-10 object-cover rounded-sm bg-white">
               <span class="font-mono text-[11px] text-on-dark-surface font-semibold">Airtel Money</span>
             </button>
-            <button type="button" data-provider="halopesa" class="pay-provider-card p-2 rounded-md border border-dark-border bg-midnight-black flex flex-col items-center gap-1.5 text-center hover:border-tanzania-gold transition-all">
-              <img src="assets/image/halotel.jpg" alt="Halotel / Halopesa" class="w-14 h-10 object-cover rounded-sm bg-white">
+            <button type="button" data-provider="halopesa"
+              class="pay-provider-card p-2 rounded-md border border-dark-border bg-midnight-black flex flex-col items-center gap-1.5 text-center hover:border-tanzania-gold transition-all">
+              <img src="assets/image/halotel.jpg" alt="Halotel / Halopesa"
+                class="w-14 h-10 object-cover rounded-sm bg-white">
               <span class="font-mono text-[11px] text-on-dark-surface font-semibold">Halotel</span>
             </button>
-            <button type="button" data-provider="mpesa" class="pay-provider-card p-2 rounded-md border border-dark-border bg-midnight-black flex flex-col items-center gap-1.5 text-center hover:border-tanzania-green transition-all">
-              <img src="assets/image/vodacom.jpg" alt="Vodacom M-Pesa" class="w-14 h-10 object-cover rounded-sm bg-white">
+            <button type="button" data-provider="mpesa"
+              class="pay-provider-card p-2 rounded-md border border-dark-border bg-midnight-black flex flex-col items-center gap-1.5 text-center hover:border-tanzania-green transition-all">
+              <img src="assets/image/vodacom.jpg" alt="Vodacom M-Pesa"
+                class="w-14 h-10 object-cover rounded-sm bg-white">
               <span class="font-mono text-[11px] text-on-dark-surface font-semibold">Vodacom</span>
             </button>
           </div>
@@ -1114,7 +1171,8 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="flex flex-col gap-1">
             <span class="font-mono text-xs text-dark-muted uppercase">Purpose</span>
-            <select id="pay-purpose" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+            <select id="pay-purpose"
+              class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm text-on-midnight-black focus:border-tanzania-green focus:outline-none">
               <option value="Project Advance / Deposit">Project Advance / Deposit</option>
               <option value="Priority Consultation Advance">Priority Consultation Advance</option>
               <option value="Donate / Support JNOLOGY">Donate / Support JNOLOGY</option>
@@ -1123,49 +1181,70 @@
           </label>
           <label class="flex flex-col gap-1">
             <span class="font-mono text-xs text-dark-muted uppercase">Amount (TZS, min 500)</span>
-            <input id="pay-amount" type="number" min="500" step="100" value="10000" required class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm font-mono text-tanzania-gold focus:border-tanzania-green focus:outline-none">
+            <input id="pay-amount" type="number" min="500" step="100" value="10000" required
+              class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm font-mono text-tanzania-gold focus:border-tanzania-green focus:outline-none">
           </label>
         </div>
 
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" data-pay-preset="2000" class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-gold">TZS 2,000</button>
-          <button type="button" data-pay-preset="10000" class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-tanzania-green font-mono text-[11px] text-tanzania-green">TZS 10,000</button>
-          <button type="button" data-pay-preset="25000" class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-green">TZS 25,000</button>
-          <button type="button" data-pay-preset="50000" class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-ocean-blue">TZS 50,000</button>
-          <button type="button" data-pay-preset="100000" class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-gold">TZS 100,000</button>
+          <button type="button" data-pay-preset="2000"
+            class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-gold">TZS
+            2,000</button>
+          <button type="button" data-pay-preset="10000"
+            class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-tanzania-green font-mono text-[11px] text-tanzania-green">TZS
+            10,000</button>
+          <button type="button" data-pay-preset="25000"
+            class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-green">TZS
+            25,000</button>
+          <button type="button" data-pay-preset="50000"
+            class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-ocean-blue">TZS
+            50,000</button>
+          <button type="button" data-pay-preset="100000"
+            class="pay-preset-btn px-2.5 py-1 rounded-sm bg-midnight-black border border-dark-border font-mono text-[11px] text-dark-muted hover:text-white hover:border-tanzania-gold">TZS
+            100,000</button>
         </div>
 
         <!-- 3. Customer & Phone -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="flex flex-col gap-1">
             <span class="font-mono text-xs text-dark-muted uppercase">Mobile Number to Charge *</span>
-            <input id="pay-phone" type="tel" required placeholder="0673374041 or 0754XXXXXX" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+            <input id="pay-phone" type="tel" required placeholder="0673374041 or 0754XXXXXX"
+              class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
           </label>
           <label class="flex flex-col gap-1">
             <span class="font-mono text-xs text-dark-muted uppercase">Your Name *</span>
-            <input id="pay-name" type="text" required placeholder="Full Name" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+            <input id="pay-name" type="text" required placeholder="Full Name"
+              class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm text-on-midnight-black focus:border-tanzania-green focus:outline-none">
           </label>
         </div>
 
         <label class="flex flex-col gap-1">
           <span class="font-mono text-xs text-dark-muted uppercase">Receipt Email *</span>
-          <input id="pay-email" type="email" required placeholder="you@company.co.tz" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+          <input id="pay-email" type="email" required placeholder="you@company.co.tz"
+            class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-sm text-on-midnight-black focus:border-tanzania-green focus:outline-none">
         </label>
 
         <!-- Live Payment Feedback / USSD Status Tracker -->
-        <div id="pay-status-box" hidden class="p-3.5 rounded-md bg-midnight-black border border-dark-border text-sm flex flex-col gap-2">
+        <div id="pay-status-box" hidden
+          class="p-3.5 rounded-md bg-midnight-black border border-dark-border text-sm flex flex-col gap-2">
           <div class="flex items-center justify-between gap-2">
-            <span id="pay-status-badge" class="px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase bg-tanzania-gold/20 text-tanzania-gold">PENDING</span>
+            <span id="pay-status-badge"
+              class="px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase bg-tanzania-gold/20 text-tanzania-gold">PENDING</span>
             <span id="pay-ref-text" class="font-mono text-[11px] text-dark-muted truncate"></span>
           </div>
           <p id="pay-status-msg" class="text-xs text-on-dark-surface leading-relaxed"></p>
           <div id="pay-action-row" hidden class="flex flex-wrap items-center gap-2 pt-1">
-            <button type="button" id="pay-check-btn" class="px-2.5 py-1 rounded-sm bg-dark-surface border border-ocean-blue text-ocean-blue font-mono text-[11px] hover:bg-ocean-blue hover:text-on-ocean-blue">Check Status Now</button>
-            <button type="button" id="pay-resend-btn" class="px-2.5 py-1 rounded-sm bg-dark-surface border border-tanzania-gold text-tanzania-gold font-mono text-[11px] hover:bg-tanzania-gold hover:text-on-tanzania-gold">Resend USSD Prompt</button>
+            <button type="button" id="pay-check-btn"
+              class="px-2.5 py-1 rounded-sm bg-dark-surface border border-ocean-blue text-ocean-blue font-mono text-[11px] hover:bg-ocean-blue hover:text-on-ocean-blue">Check
+              Status Now</button>
+            <button type="button" id="pay-resend-btn"
+              class="px-2.5 py-1 rounded-sm bg-dark-surface border border-tanzania-gold text-tanzania-gold font-mono text-[11px] hover:bg-tanzania-gold hover:text-on-tanzania-gold">Resend
+              USSD Prompt</button>
           </div>
         </div>
 
-        <button id="pay-submit-btn" type="submit" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-sm bg-tanzania-green text-on-tanzania-green font-semibold text-sm hover:bg-primary-deep hover:text-white transition-colors">
+        <button id="pay-submit-btn" type="submit"
+          class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-sm bg-tanzania-green text-on-tanzania-green font-semibold text-sm hover:bg-primary-deep hover:text-white transition-colors">
           <span class="material-symbols-outlined text-lg" aria-hidden="true">send_to_mobile</span>
           <span>PAY INSTANTLY VIA MOBILE MONEY</span>
         </button>

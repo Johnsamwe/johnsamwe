@@ -63,6 +63,7 @@
     case_studies: {
       singular: 'Case Study',
       columns: [
+        { key: 'image_url', label: 'Image', type: 'thumb' },
         { key: 'case_label', label: 'Case', mono: true },
         { key: 'title', label: 'Title', bold: true },
         { key: 'category', label: 'Category', mono: true },
@@ -115,6 +116,7 @@
     directory_entries: {
       singular: 'Directory Entry',
       columns: [
+        { key: 'image_url', label: 'Image', type: 'thumb' },
         { key: 'display_id', label: 'ID', mono: true },
         { key: 'dir_name', label: 'Directory', bold: true, mono: true },
         { key: 'tree_tag', label: 'Tag', mono: true },
@@ -134,6 +136,7 @@
         { name: 'updated_label', label: 'Updated Year', placeholder: '2026' },
         { name: 'repo_info', label: 'Repository Info', placeholder: 'Available on request' },
         { name: 'target_link', label: 'Inspect Target Link', placeholder: '#case-champion-tour' },
+        { name: 'image_url', label: 'Project Image / Screenshot', type: 'image_upload' },
         { name: 'sort_order', label: 'Sort Order', type: 'number', default: 1 },
         { name: 'is_visible', label: 'Visible on Public Site', type: 'checkbox', default: true }
       ]
@@ -1178,6 +1181,22 @@
               : 'bg-midnight-black border border-dark-border text-dark-muted';
         return `<span class="px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase ${cls}">${esc(val)}</span>`;
       }
+      if (col.type === 'thumb') {
+        if (val) {
+          return `
+            <button type="button" data-row-upload="${row.id}" title="Change Project Image" class="group relative inline-flex items-center justify-center rounded-sm overflow-hidden border border-dark-border hover:border-tanzania-green bg-midnight-black">
+              <img src="${esc(val)}" alt="Project image" class="w-16 h-10 object-cover">
+              <span class="absolute inset-0 bg-midnight-black/70 opacity-0 group-hover:opacity-100 flex items-center justify-center font-mono text-[10px] text-tanzania-green transition-opacity">EDIT</span>
+            </button>
+          `;
+        }
+        return `
+          <button type="button" data-row-upload="${row.id}" title="Upload Project Image" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-sm border border-dashed border-dark-border hover:border-ocean-blue text-ocean-blue font-mono text-[10px]">
+            <span class="material-symbols-outlined text-sm">add_a_photo</span>
+            <span>UPLOAD</span>
+          </button>
+        `;
+      }
       if (col.type === 'date') {
         return `<span class="font-mono text-xs text-dark-muted">${esc(String(val || '').slice(0, 10))}</span>`;
       }
@@ -1257,6 +1276,7 @@
                     ${schema.columns.map((c) => `<td class="p-3">${renderCell(row, c)}</td>`).join('')}
                     <td class="p-3 text-right whitespace-nowrap">
                       <div class="inline-flex items-center gap-1.5">
+                        ${(colName === 'directory_entries' || colName === 'case_studies') ? `<button type="button" data-row-upload="${row.id}" title="Upload / Change Project Image" class="p-1.5 rounded-sm border border-dark-border hover:border-tanzania-gold text-tanzania-gold"><span class="material-symbols-outlined text-base">add_a_photo</span></button>` : ''}
                         <button type="button" data-row-code="${row.id}" title="View Selected Code" class="p-1.5 rounded-sm border border-dark-border hover:border-ocean-blue text-ocean-blue"><span class="material-symbols-outlined text-base">code</span></button>
                         <button type="button" data-row-edit="${row.id}" title="Edit / Update" class="p-1.5 rounded-sm border border-dark-border hover:border-tanzania-green text-tanzania-green"><span class="material-symbols-outlined text-base">edit</span></button>
                         <button type="button" data-row-del="${row.id}" title="Delete" class="p-1.5 rounded-sm border border-dark-border hover:border-error text-error"><span class="material-symbols-outlined text-base">delete</span></button>
@@ -1267,6 +1287,7 @@
               </tbody>
             </table>
           </div>
+          ${(colName === 'directory_entries' || colName === 'case_studies') ? '<input id="row-quick-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">' : ''}
         </div>
       </div>
     `;
@@ -1334,6 +1355,39 @@
           if (keyInput) keyInput.value = '';
           if (whInput) whInput.value = '';
           toast(res.message || 'Snippe credentials verified and saved');
+          renderCollection(container, colName);
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    }
+
+    // Wire row quick image upload (directory_entries & case_studies)
+    let quickUploadTargetId = null;
+    const quickImageInput = document.getElementById('row-quick-image-input');
+    container.querySelectorAll('[data-row-upload]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!quickImageInput) return;
+        quickUploadTargetId = Number.parseInt(btn.getAttribute('data-row-upload'), 10);
+        quickImageInput.value = '';
+        quickImageInput.click();
+      });
+    });
+    if (quickImageInput) {
+      quickImageInput.addEventListener('change', async () => {
+        const file = quickImageInput.files && quickImageInput.files[0];
+        const targetId = quickUploadTargetId;
+        quickImageInput.value = '';
+        quickUploadTargetId = null;
+        if (!file || !targetId) return;
+        try {
+          const uploaded = await uploadWithCropper(file, { defaultPreset: 'wide', title: 'Crop Project Image (HD 16:9)' });
+          if (!uploaded) return;
+          await api(`/api/admin/${colName}/${targetId}`, {
+            method: 'PUT',
+            body: JSON.stringify({ image_url: uploaded.url })
+          });
+          toast('Project image saved permanently to database');
           renderCollection(container, colName);
         } catch (err) {
           toast(err.message, 'error');
@@ -1442,7 +1496,11 @@
         if (!file) return;
         const targetName = fileInput.getAttribute('data-upload-target');
         try {
-          const uploaded = await uploadWithCropper(file, { defaultPreset: colName === 'case_studies' ? 'wide' : 'square', title: 'Crop Case Study Image' });
+          const isProjectCol = colName === 'case_studies' || colName === 'directory_entries';
+          const uploaded = await uploadWithCropper(file, {
+            defaultPreset: isProjectCol ? 'wide' : 'square',
+            title: isProjectCol ? 'Crop Project Image (HD)' : 'Crop Image'
+          });
           if (!uploaded) return;
           const inputEl = form.querySelector(`[name="${targetName}"]`);
           const prevEl = form.querySelector(`[data-preview-for="${targetName}"]`);
@@ -1451,7 +1509,17 @@
             prevEl.src = uploaded.url;
             prevEl.classList.remove('opacity-40');
           }
-          toast(`Uploaded ${uploaded.item.filename} — click Save Changes to attach to ${schema.singular}`);
+          if (existing) {
+            await api(`/api/admin/${colName}/${existing.id}`, {
+              method: 'PUT',
+              body: JSON.stringify({ [targetName]: uploaded.url })
+            });
+            existing[targetName] = uploaded.url;
+            renderCurrentView(true);
+            toast('Image uploaded & saved permanently to database!');
+          } else {
+            toast(`Uploaded ${uploaded.item.filename} — click Save Changes to attach to ${schema.singular}`);
+          }
         } catch (err) {
           toast(err.message, 'error');
         }
@@ -1505,10 +1573,10 @@
       if (titleEl) titleEl.textContent = title;
       const STAGE = 340;
       const PRESETS = {
-        circle: { w: 270, h: 270, outW: 600, outH: 600, circle: true },
-        square: { w: 270, h: 270, outW: 600, outH: 600, circle: false },
-        wide: { w: 304, h: 171, outW: 1280, outH: 720, circle: false },
-        portrait: { w: 224, h: 280, outW: 800, outH: 1000, circle: false }
+        circle: { w: 270, h: 270, outW: 800, outH: 800, circle: true },
+        square: { w: 270, h: 270, outW: 800, outH: 800, circle: false },
+        wide: { w: 304, h: 171, outW: 1600, outH: 900, circle: false },
+        portrait: { w: 224, h: 280, outW: 1000, outH: 1250, circle: false }
       };
 
       let presetKey = PRESETS[defaultPreset] ? defaultPreset : 'circle';
@@ -1705,6 +1773,8 @@
         outCanvas.width = p.outW;
         outCanvas.height = p.outH;
         const oCtx = outCanvas.getContext('2d');
+        oCtx.imageSmoothingEnabled = true;
+        oCtx.imageSmoothingQuality = 'high';
         oCtx.fillStyle = '#111820';
         oCtx.fillRect(0, 0, p.outW, p.outH);
 
@@ -1717,7 +1787,7 @@
         oCtx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
         oCtx.restore();
 
-        const dataBase64 = outCanvas.toDataURL('image/jpeg', 0.92);
+        const dataBase64 = outCanvas.toDataURL('image/jpeg', 0.95);
         const baseName = String(file.name || 'cropped').replace(/\.[^.]+$/, '');
         cleanup();
         resolve({ mode: 'cropped', filename: `${baseName}-cropped.jpg`, mimeType: 'image/jpeg', dataBase64 });

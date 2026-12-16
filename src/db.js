@@ -128,6 +128,7 @@ function createSchema(db) {
       updated_label TEXT NOT NULL DEFAULT '2026',
       repo_info TEXT NOT NULL DEFAULT 'Available on request',
       target_link TEXT NOT NULL DEFAULT '#services',
+      image_url TEXT NOT NULL DEFAULT '',
       is_visible INTEGER NOT NULL DEFAULT 1,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
@@ -281,6 +282,10 @@ function createSchema(db) {
   const mediaCols = db.prepare('PRAGMA table_info(media_files)').all().map((c) => c.name);
   if (!mediaCols.includes('data_base64')) {
     db.exec("ALTER TABLE media_files ADD COLUMN data_base64 TEXT NOT NULL DEFAULT '';");
+  }
+  const dirCols = db.prepare('PRAGMA table_info(directory_entries)').all().map((c) => c.name);
+  if (!dirCols.includes('image_url')) {
+    db.exec("ALTER TABLE directory_entries ADD COLUMN image_url TEXT NOT NULL DEFAULT '';");
   }
   const idRow = db.prepare("SELECT value FROM site_settings WHERE key = 'identity_card'").get();
   if (idRow && idRow.value && idRow.value.includes('lh3.googleusercontent.com/aida/')) {

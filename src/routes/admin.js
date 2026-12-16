@@ -207,6 +207,7 @@ const COLLECTIONS = {
         updated_label: cleanStr(body.updated_label ?? existing?.updated_label, 40, '2026'),
         repo_info: cleanStr(body.repo_info ?? existing?.repo_info, 120, 'Available on request'),
         target_link: cleanStr(body.target_link ?? existing?.target_link, 200, '#services'),
+        image_url: cleanStr(body.image_url ?? existing?.image_url, 500),
         is_visible: cleanBoolInt(body.is_visible ?? existing?.is_visible, 1),
         sort_order: cleanInt(body.sort_order ?? existing?.sort_order, 0, 0, 10000)
       };
@@ -704,7 +705,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
       restoreTable('services', backup.services, ['id', 'code', 'tone', 'icon', 'title', 'description', 'bullets_json', 'stack', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('case_studies', backup.case_studies, ['id', 'case_label', 'slug', 'category', 'badges_json', 'title', 'summary', 'problem', 'solution', 'features_json', 'stack', 'status', 'domain', 'demo_url', 'repo_url', 'image_url', 'image_caption', 'placeholder_icon', 'placeholder_path', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('verifications', backup.verifications, ['id', 'record_code', 'badge', 'tone', 'quote', 'client_name', 'organization', 'position', 'project_ref', 'record_date', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
-      restoreTable('directory_entries', backup.directory_entries, ['id', 'entry_key', 'display_id', 'dir_name', 'tree_tag', 'tone', 'status', 'description', 'category', 'stack', 'updated_label', 'repo_info', 'target_link', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
+      restoreTable('directory_entries', backup.directory_entries, ['id', 'entry_key', 'display_id', 'dir_name', 'tree_tag', 'tone', 'status', 'description', 'category', 'stack', 'updated_label', 'repo_info', 'target_link', 'image_url', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('engagements', backup.engagements, ['id', 'code', 'badge', 'tone', 'title', 'description', 'deliverables', 'ideal_client', 'cta_label', 'service_select', 'price_tzs', 'price_usd', 'is_featured', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('skills', backup.skills, ['id', 'cat_code', 'tone', 'icon', 'title', 'description', 'tags_json', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('inquiries', backup.inquiries, ['id', 'name', 'email', 'phone', 'service', 'budget', 'currency', 'message', 'status', 'admin_notes', 'ip', 'user_agent', 'created_at', 'updated_at']);
