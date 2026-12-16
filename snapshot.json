@@ -1,11 +1,11 @@
 {
-  "exported_at": "2026-12-16T10:52:49.453Z",
+  "exported_at": "2026-12-16T10:53:45.769Z",
   "version": "1.1",
   "site_settings": {
     "brand": {
       "name": "JNOLOGY",
       "region": "TANZANIA",
-      "logo_url": "assets/image/jnology-logo.jpg",
+      "logo_url": "/uploads/file-0000000067508211b9d13db848d87649-cropped-a58474f3fbe6.jpg",
       "tagline": "AFRICAN ROOTS · GLOBAL TECHNOLOGY · DIGITAL FUTURE",
       "page_title": "JNOLOGY — Tanzanian Technology & Software Solutions | John Samweli Semkuruto",
       "meta_description": "JNOLOGY is a Tanzanian technology consultancy and software engineering portfolio by John Samweli Semkuruto. Custom business systems, web applications, database engineering, and IT solutions."
@@ -840,6 +840,17 @@
       "alt_text": "Vijana Community Hub Showcase-cropped.jpg",
       "uploaded_by": "John Samweli Semkuruto",
       "created_at": "2026-12-16T10:52:45.151Z"
+    },
+    {
+      "id": 5,
+      "filename": "file-0000000067508211b9d13db848d87649-cropped-a58474f3fbe6.jpg",
+      "original_name": "file_0000000067508211b9d13db848d87649-cropped.jpg",
+      "mime_type": "image/jpeg",
+      "size_bytes": 148645,
+      "url": "/uploads/file-0000000067508211b9d13db848d87649-cropped-a58474f3fbe6.jpg",
+      "alt_text": "file_0000000067508211b9d13db848d87649-cropped.jpg",
+      "uploaded_by": "John Samweli Semkuruto",
+      "created_at": "2026-12-16T10:53:41.852Z"
     }
   ]
 }
