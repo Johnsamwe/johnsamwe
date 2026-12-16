@@ -182,6 +182,8 @@ function createSchema(db) {
       admin_notes TEXT NOT NULL DEFAULT '',
       ip TEXT NOT NULL DEFAULT '',
       user_agent TEXT NOT NULL DEFAULT '',
+      email_status TEXT NOT NULL DEFAULT 'pending',
+      email_error TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -286,6 +288,13 @@ function createSchema(db) {
   const dirCols = db.prepare('PRAGMA table_info(directory_entries)').all().map((c) => c.name);
   if (!dirCols.includes('image_url')) {
     db.exec("ALTER TABLE directory_entries ADD COLUMN image_url TEXT NOT NULL DEFAULT '';");
+  }
+  const inqCols = db.prepare('PRAGMA table_info(inquiries)').all().map((c) => c.name);
+  if (!inqCols.includes('email_status')) {
+    db.exec("ALTER TABLE inquiries ADD COLUMN email_status TEXT NOT NULL DEFAULT 'pending';");
+  }
+  if (!inqCols.includes('email_error')) {
+    db.exec("ALTER TABLE inquiries ADD COLUMN email_error TEXT NOT NULL DEFAULT '';");
   }
   const idRow = db.prepare("SELECT value FROM site_settings WHERE key = 'identity_card'").get();
   if (idRow && idRow.value && idRow.value.includes('lh3.googleusercontent.com/aida/')) {

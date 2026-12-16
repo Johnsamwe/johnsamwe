@@ -195,6 +195,7 @@
         { key: 'email', label: 'Email', mono: true },
         { key: 'service', label: 'Service' },
         { key: 'status', label: 'Status', type: 'inq_status' },
+        { key: 'email_status', label: 'Alert', type: 'email_status' },
         { key: 'created_at', label: 'Received', type: 'date' }
       ],
       fields: [
@@ -1181,6 +1182,20 @@
               : 'bg-midnight-black border border-dark-border text-dark-muted';
         return `<span class="px-2 py-0.5 rounded-sm font-mono text-[11px] uppercase ${cls}">${esc(val)}</span>`;
       }
+      if (col.type === 'email_status') {
+        const st = String(val || 'pending').toLowerCase();
+        const tip = row.email_error ? ` title="${esc(row.email_error)}"` : '';
+        if (st === 'sent') {
+          return `<span${tip} class="px-2 py-0.5 rounded-sm bg-tanzania-green/20 text-tanzania-green font-mono text-[11px]">SENT</span>`;
+        }
+        if (st === 'failed') {
+          return `<span${tip} class="px-2 py-0.5 rounded-sm bg-error/20 text-red-200 border border-error font-mono text-[11px]">FAILED</span>`;
+        }
+        if (st === 'skipped_local') {
+          return `<span${tip} class="px-2 py-0.5 rounded-sm bg-tanzania-gold/20 text-tanzania-gold font-mono text-[11px]">LOCAL</span>`;
+        }
+        return `<span${tip} class="px-2 py-0.5 rounded-sm bg-midnight-black border border-dark-border text-dark-muted font-mono text-[11px]">PENDING</span>`;
+      }
       if (col.type === 'thumb') {
         if (val) {
           return `
@@ -1233,6 +1248,51 @@
       } catch {
         gatewayBannerHtml = '';
       }
+    } else if (colName === 'inquiries' && !isStaticMode) {
+      try {
+        const em = await api('/api/admin/email/config');
+        const hasDedicated = em.smtp_configured || em.web3forms_configured || em.brevo_configured || em.resend_configured;
+        gatewayBannerHtml = `
+          <div class="bg-dark-surface border ${hasDedicated ? 'border-tanzania-green/60' : 'border-tanzania-gold/60'} rounded-md p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full ${hasDedicated ? 'bg-tanzania-green' : 'bg-tanzania-gold'}"></span>
+                <div>
+                  <div class="font-display font-bold text-sm">Inquiry Email Delivery &rarr; ${esc(em.recipient_email)}</div>
+                  <div class="font-mono text-xs text-dark-muted">
+                    Active Method: <span class="text-tanzania-green uppercase font-semibold">${esc(em.active_transport)}</span> · Gmail/SMTP: ${em.smtp_configured ? esc(em.smtp_user) : 'Not set'} · Web3Forms: ${em.web3forms_configured ? 'SET' : 'No'} · Resend: ${em.resend_configured ? 'SET' : 'No'} · Brevo: ${em.brevo_configured ? 'SET' : 'No'}
+                  </div>
+                  ${!hasDedicated ? '<div class="font-mono text-[11px] text-tanzania-gold mt-0.5">Tip: Enter your Gmail + App Password (or a free Web3Forms key) below for instant 100% reliable inbox delivery, then click SEND TEST EMAIL.</div>' : ''}
+                </div>
+              </div>
+              <button type="button" id="email-test-btn" class="px-3 py-1.5 rounded-sm bg-ocean-blue text-on-ocean-blue font-mono text-xs font-semibold hover:opacity-90">SEND TEST EMAIL</button>
+            </div>
+            <form id="email-config-form" class="pt-3 border-t border-dark-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <input id="em-recipient" type="email" value="${esc(em.recipient_email || '')}" placeholder="Your Email (e.g. jnology3@gmail.com)" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+              <select id="em-provider" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+                <option value="auto" ${em.provider === 'auto' ? 'selected' : ''}>Provider: Auto-Detect</option>
+                <option value="smtp" ${em.provider === 'smtp' ? 'selected' : ''}>Gmail / Custom SMTP</option>
+                <option value="web3forms" ${em.provider === 'web3forms' ? 'selected' : ''}>Web3Forms API</option>
+                <option value="resend" ${em.provider === 'resend' ? 'selected' : ''}>Resend API</option>
+                <option value="brevo" ${em.provider === 'brevo' ? 'selected' : ''}>Brevo API</option>
+                <option value="formsubmit" ${em.provider === 'formsubmit' ? 'selected' : ''}>FormSubmit (Zero Config)</option>
+              </select>
+              <input id="em-smtp-user" type="email" value="${esc(em.smtp_user || '')}" placeholder="Gmail / SMTP Username" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+              <input id="em-smtp-pass" type="password" placeholder="${em.smtp_pass_set ? `SMTP App Password (${esc(em.smtp_pass_masked)})` : 'Gmail 16-char App Password'}" class="rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+              <div class="flex gap-2">
+                <input id="em-smtp-host" type="text" value="${esc(em.smtp_host || 'smtp.gmail.com')}" placeholder="smtp.gmail.com" class="flex-1 rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+                <input id="em-smtp-port" type="number" value="${esc(em.smtp_port || 465)}" placeholder="465" class="w-20 rounded-sm bg-midnight-black border border-dark-border px-2.5 py-2 text-xs font-mono text-on-midnight-black focus:border-tanzania-green focus:outline-none">
+              </div>
+              <div class="flex gap-2">
+                <input id="em-web3forms-key" type="password" placeholder="${em.web3forms_configured ? 'Web3Forms Key (Saved)' : 'Or Web3Forms Access Key'}" class="flex-1 rounded-sm bg-midnight-black border border-dark-border px-3 py-2 text-xs font-mono text-on-midnight-black focus:border-ocean-blue focus:outline-none">
+                <button type="submit" class="px-3.5 py-2 rounded-sm bg-tanzania-green text-on-tanzania-green font-mono text-xs font-semibold hover:bg-primary-deep hover:text-white shrink-0">SAVE</button>
+              </div>
+            </form>
+          </div>
+        `;
+      } catch {
+        gatewayBannerHtml = '';
+      }
     }
 
     container.innerHTML = `
@@ -1277,6 +1337,7 @@
                     <td class="p-3 text-right whitespace-nowrap">
                       <div class="inline-flex items-center gap-1.5">
                         ${(colName === 'directory_entries' || colName === 'case_studies') ? `<button type="button" data-row-upload="${row.id}" title="Upload / Change Project Image" class="p-1.5 rounded-sm border border-dark-border hover:border-tanzania-gold text-tanzania-gold"><span class="material-symbols-outlined text-base">add_a_photo</span></button>` : ''}
+                        ${colName === 'inquiries' ? `<button type="button" data-row-resend-email="${row.id}" title="Send / Resend to My Email" class="p-1.5 rounded-sm border border-dark-border hover:border-tanzania-gold text-tanzania-gold"><span class="material-symbols-outlined text-base">forward_to_inbox</span></button>` : ''}
                         <button type="button" data-row-code="${row.id}" title="View Selected Code" class="p-1.5 rounded-sm border border-dark-border hover:border-ocean-blue text-ocean-blue"><span class="material-symbols-outlined text-base">code</span></button>
                         <button type="button" data-row-edit="${row.id}" title="Edit / Update" class="p-1.5 rounded-sm border border-dark-border hover:border-tanzania-green text-tanzania-green"><span class="material-symbols-outlined text-base">edit</span></button>
                         <button type="button" data-row-del="${row.id}" title="Delete" class="p-1.5 rounded-sm border border-dark-border hover:border-error text-error"><span class="material-symbols-outlined text-base">delete</span></button>
@@ -1361,6 +1422,59 @@
         }
       });
     }
+
+    // Wire Inquiry Email Config & Test Email (inquiries view)
+    const emailCfgForm = document.getElementById('email-config-form');
+    if (emailCfgForm) {
+      emailCfgForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const payload = {
+            recipient_email: document.getElementById('em-recipient')?.value.trim(),
+            provider: document.getElementById('em-provider')?.value,
+            smtp_user: document.getElementById('em-smtp-user')?.value.trim(),
+            smtp_host: document.getElementById('em-smtp-host')?.value.trim() || 'smtp.gmail.com',
+            smtp_port: Number.parseInt(document.getElementById('em-smtp-port')?.value || '465', 10)
+          };
+          const passVal = document.getElementById('em-smtp-pass')?.value.trim();
+          const w3Val = document.getElementById('em-web3forms-key')?.value.trim();
+          if (passVal) payload.smtp_pass = passVal;
+          if (w3Val) payload.web3forms_access_key = w3Val;
+
+          const res = await api('/api/admin/email/config', {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+          });
+          toast(res.message || 'Email notification settings saved');
+          renderCollection(container, colName);
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    }
+
+    document.getElementById('email-test-btn')?.addEventListener('click', async () => {
+      try {
+        const res = await api('/api/admin/email/test', { method: 'POST', body: '{}' });
+        toast(res.message || 'Test email sent!');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+
+    container.querySelectorAll('[data-row-resend-email]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number.parseInt(btn.getAttribute('data-row-resend-email'), 10);
+        try {
+          const res = await api(`/api/admin/inquiries/${id}/resend-email`, { method: 'POST', body: '{}' });
+          toast(res.message || `Inquiry #${id} sent to your email`);
+          renderCollection(container, colName);
+        } catch (err) {
+          toast(err.message, 'error');
+          renderCollection(container, colName);
+        }
+      });
+    });
 
     // Wire row quick image upload (directory_entries & case_studies)
     let quickUploadTargetId = null;

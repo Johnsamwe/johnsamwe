@@ -2,6 +2,7 @@ const { toNum } = require('../db');
 const { readJsonBody, cleanStr, isValidEmail } = require('../validators');
 const { getClientIp } = require('../auth');
 const { recordTraffic } = require('../telemetry');
+const { sendInquiryEmail } = require('../mailer');
 
 function safeJsonParse(str, fallback) {
   try {
@@ -94,12 +95,32 @@ async function handlePublicRoutes(req, res, pathname, { db, sendJson }) {
     `).run(name, email, phone, service, budget, currency, message, ip, ua, now, now);
 
     const id = toNum(result.lastInsertRowid);
+    const mailRes = await sendInquiryEmail(db, {
+      id,
+      name,
+      email,
+      phone,
+      service,
+      budget,
+      currency,
+      message,
+      created_at: now
+    }, req);
+
+    const emailStatus = mailRes.sent ? 'sent' : (mailRes.skipped ? 'skipped_local' : 'failed');
+    const emailError = mailRes.sent ? '' : cleanStr(mailRes.error || '', 400);
+    db.prepare('UPDATE inquiries SET email_status = ?, email_error = ? WHERE id = ?').run(emailStatus, emailError, id);
+
     recordTraffic(db, req, { eventType: 'inquiry_submit', path: '/api/public/inquiries', target: service, statusCode: 201 });
 
     return sendJson(res, 201, {
       ok: true,
       id,
-      message: `Thank you, ${name}. Your inquiry for ${service} has been saved and logged for review by JNOLOGY.`
+      email_sent: Boolean(mailRes.sent),
+      email_provider: mailRes.provider || '',
+      message: mailRes.sent
+        ? `Thank you, ${name}. Your inquiry for ${service} has been saved and emailed to JNOLOGY.`
+        : `Thank you, ${name}. Your inquiry for ${service} has been saved and logged for review by JNOLOGY.`
     });
   }
 

@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { toNum } = require('../db');
 const { getSessionAdmin, getClientIp, hashPassword } = require('../auth');
 const { getMonitorSnapshot, logAudit } = require('../telemetry');
+const { getSafeEmailStatus, saveEmailConfig, sendInquiryEmail } = require('../mailer');
 const {
   readJsonBody,
   cleanStr,
@@ -708,7 +709,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
       restoreTable('directory_entries', backup.directory_entries, ['id', 'entry_key', 'display_id', 'dir_name', 'tree_tag', 'tone', 'status', 'description', 'category', 'stack', 'updated_label', 'repo_info', 'target_link', 'image_url', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('engagements', backup.engagements, ['id', 'code', 'badge', 'tone', 'title', 'description', 'deliverables', 'ideal_client', 'cta_label', 'service_select', 'price_tzs', 'price_usd', 'is_featured', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('skills', backup.skills, ['id', 'cat_code', 'tone', 'icon', 'title', 'description', 'tags_json', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
-      restoreTable('inquiries', backup.inquiries, ['id', 'name', 'email', 'phone', 'service', 'budget', 'currency', 'message', 'status', 'admin_notes', 'ip', 'user_agent', 'created_at', 'updated_at']);
+      restoreTable('inquiries', backup.inquiries, ['id', 'name', 'email', 'phone', 'service', 'budget', 'currency', 'message', 'status', 'admin_notes', 'ip', 'user_agent', 'email_status', 'email_error', 'created_at', 'updated_at']);
       restoreTable('code_snippets', backup.code_snippets, ['id', 'title', 'slug', 'language', 'category', 'inject_location', 'code', 'description', 'is_active', 'is_selected', 'sort_order', 'created_at', 'updated_at']);
       restoreTable('help_articles', backup.help_articles, ['id', 'code', 'category', 'question', 'answer', 'audience', 'is_visible', 'sort_order', 'created_at', 'updated_at']);
       if (Array.isArray(backup.media_files)) {
@@ -723,6 +724,102 @@ async function handleAdminRoutes(req, res, pathname, urlObj, { db, dbPath, sendJ
 
     logAudit(db, { admin, action: 'RESTORE', entityType: 'system', summary: 'Restored site content from JSON backup', ip });
     return sendJson(res, 200, { ok: true, message: 'Backup restored successfully.' });
+  }
+
+  // 6b. Admin Inquiry Email Configuration, Test & Resend
+  if (pathname === '/api/admin/email/config' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, ...getSafeEmailStatus(db) });
+  }
+
+  if (pathname === '/api/admin/email/config' && req.method === 'PUT') {
+    const body = await readJsonBody(req, 64 * 1024);
+    const updated = saveEmailConfig(db, body);
+    logAudit(db, {
+      admin,
+      action: 'UPDATE',
+      entityType: 'email_config',
+      summary: `Updated inquiry email notifications (${updated.recipient_email} via ${updated.active_transport})`,
+      ip
+    });
+    return sendJson(res, 200, { ok: true, ...updated, message: `Email notification settings saved (${updated.recipient_email}).` });
+  }
+
+  if (pathname === '/api/admin/email/test' && req.method === 'POST') {
+    const testInquiry = {
+      id: 0,
+      name: admin.full_name || 'JNOLOGY Admin Test',
+      email: 'test-client@jnology.tz',
+      phone: '0673374041',
+      service: 'System Designer & Architecture',
+      budget: 'TZS 1,500,000',
+      currency: 'TZS',
+      message: 'This is a live test notification sent from JNOLOGY Admin Console to confirm inquiry emails are delivered to your inbox.',
+      created_at: new Date().toISOString()
+    };
+    const result = await sendInquiryEmail(db, testInquiry, req, { allowLocalExternal: true });
+    logAudit(db, {
+      admin,
+      action: 'EMAIL_TEST',
+      entityType: 'email_config',
+      summary: result.sent
+        ? `Sent test inquiry email to ${result.recipient} via ${result.provider}`
+        : `Test inquiry email failed (${result.provider}): ${result.error}`,
+      ip
+    });
+    if (!result.sent) {
+      return sendJson(res, 400, {
+        ok: false,
+        provider: result.provider,
+        recipient: result.recipient,
+        error: result.error || 'Could not deliver test email.'
+      });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      sent: true,
+      provider: result.provider,
+      recipient: result.recipient,
+      message: `Test email sent to ${result.recipient} via ${result.provider}! Check your inbox (and Spam/Promotions if using Gmail).`
+    });
+  }
+
+  const resendMatch = /^\/api\/admin\/inquiries\/(\d+)\/resend-email$/.exec(pathname);
+  if (resendMatch && req.method === 'POST') {
+    const id = Number.parseInt(resendMatch[1], 10);
+    const existing = db.prepare('SELECT * FROM inquiries WHERE id = ?').get(id);
+    if (!existing) {
+      return sendJson(res, 404, { ok: false, error: 'Inquiry record not found.' });
+    }
+    const result = await sendInquiryEmail(db, existing, req, { allowLocalExternal: true });
+    const emailStatus = result.sent ? 'sent' : 'failed';
+    const emailError = result.sent ? '' : cleanStr(result.error || '', 400);
+    db.prepare('UPDATE inquiries SET email_status = ?, email_error = ?, updated_at = ? WHERE id = ?')
+      .run(emailStatus, emailError, new Date().toISOString(), id);
+
+    logAudit(db, {
+      admin,
+      action: 'RESEND_EMAIL',
+      entityType: 'inquiries',
+      entityId: id,
+      summary: result.sent
+        ? `Resent inquiry #${id} to ${result.recipient} via ${result.provider}`
+        : `Resend inquiry #${id} failed (${result.provider}): ${result.error}`,
+      ip
+    });
+    if (!result.sent) {
+      return sendJson(res, 400, {
+        ok: false,
+        provider: result.provider,
+        error: result.error || 'Failed to send inquiry email.'
+      });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      sent: true,
+      provider: result.provider,
+      recipient: result.recipient,
+      message: `Inquiry #${id} emailed to ${result.recipient} via ${result.provider}.`
+    });
   }
 
   // 7. Generic CRUD + Bulk Operations + Export Selected Code for the 9 Collections

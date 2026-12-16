@@ -1275,18 +1275,45 @@
             });
             if (!resp.ok) throw new Error('Could not send inquiry to configured form endpoint.');
             feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-primary-tint text-on-primary-tint';
-            feedback.textContent = `Thank you, ${payload.name}. Your inquiry for ${payload.service} has been sent to JNOLOGY.`;
+            feedback.textContent = `Thank you, ${payload.name}. Your inquiry for ${payload.service} has been sent to JNOLOGY (${targetEmail}).`;
             feedback.removeAttribute('hidden');
             form.reset();
           } else {
-            const subject = encodeURIComponent(`[JNOLOGY Inquiry] ${payload.service} — ${payload.name}`);
-            const bodyText = encodeURIComponent(
-              `Name: ${payload.name}\nEmail: ${payload.email}\nPhone: ${payload.phone || 'N/A'}\nService: ${payload.service}\nBudget (${payload.currency}): ${payload.budget || 'Not specified'}\n\nProject Details:\n${payload.message}`
-            );
-            feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-primary-tint text-on-primary-tint';
-            feedback.innerHTML = `Inquiry validated for <strong>${esc(payload.service)}</strong>. Opening email composer to <strong>${esc(targetEmail)}</strong> — or <a class="underline font-semibold" href="mailto:${esc(targetEmail)}?subject=${subject}&body=${bodyText}">click here to send via email</a>.`;
-            feedback.removeAttribute('hidden');
-            window.location.href = `mailto:${targetEmail}?subject=${subject}&body=${bodyText}`;
+            try {
+              const fsResp = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(targetEmail)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({
+                  name: payload.name,
+                  email: payload.email,
+                  phone: payload.phone || 'Not provided',
+                  service: payload.service,
+                  budget: payload.budget ? `${payload.budget} (${payload.currency})` : 'Not specified',
+                  message: payload.message,
+                  _subject: `[JNOLOGY Inquiry] ${payload.service} — ${payload.name}`,
+                  _replyto: payload.email,
+                  _template: 'table',
+                  _captcha: 'false'
+                })
+              });
+              const fsData = await fsResp.json().catch(() => ({}));
+              if (!fsResp.ok || fsData.success === 'false' || fsData.success === false) {
+                throw new Error(fsData.message || 'Direct email service unavailable.');
+              }
+              feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-primary-tint text-on-primary-tint';
+              feedback.textContent = `Thank you, ${payload.name}. Your inquiry for ${payload.service} has been sent directly to ${targetEmail}.`;
+              feedback.removeAttribute('hidden');
+              form.reset();
+            } catch {
+              const subject = encodeURIComponent(`[JNOLOGY Inquiry] ${payload.service} — ${payload.name}`);
+              const bodyText = encodeURIComponent(
+                `Name: ${payload.name}\nEmail: ${payload.email}\nPhone: ${payload.phone || 'N/A'}\nService: ${payload.service}\nBudget (${payload.currency}): ${payload.budget || 'Not specified'}\n\nProject Details:\n${payload.message}`
+              );
+              feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-primary-tint text-on-primary-tint';
+              feedback.innerHTML = `Inquiry validated for <strong>${esc(payload.service)}</strong>. Opening email composer to <strong>${esc(targetEmail)}</strong> — or <a class="underline font-semibold" href="mailto:${esc(targetEmail)}?subject=${subject}&body=${bodyText}">click here to send via email</a>.`;
+              feedback.removeAttribute('hidden');
+              window.location.href = `mailto:${targetEmail}?subject=${subject}&body=${bodyText}`;
+            }
           }
         } catch (err) {
           feedback.className = 'p-3 rounded-sm font-body text-body-sm bg-error text-on-error';

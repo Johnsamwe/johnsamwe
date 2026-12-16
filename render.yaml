@@ -15,3 +15,19 @@ services:
         sync: false
       - key: PUBLIC_BASE_URL
         value: "https://jnology-platform.onrender.com"
+      - key: EMAIL_TO
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: WEB3FORMS_ACCESS_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
