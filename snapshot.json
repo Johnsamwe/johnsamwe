@@ -1,5 +1,5 @@
 {
-  "exported_at": "2026-12-16T10:55:53.354Z",
+  "exported_at": "2026-12-16T11:33:30.767Z",
   "version": "1.1",
   "site_settings": {
     "brand": {
@@ -247,6 +247,7 @@
       "domain": "champion-tour.jnology.tz",
       "demo_url": "",
       "repo_url": "",
+      "show_link": 1,
       "image_url": "",
       "image_caption": "FIG 01.1 — TOURISM & HOSPITALITY PLATFORM",
       "placeholder_icon": "photo_library",
@@ -272,6 +273,7 @@
       "domain": "mall.jnology.tz",
       "demo_url": "",
       "repo_url": "",
+      "show_link": 1,
       "image_url": "",
       "image_caption": "FIG 02.1 — MULTI-VENDOR MARKETPLACE",
       "placeholder_icon": "storefront",
@@ -297,6 +299,7 @@
       "domain": "digital-center.jnology.tz",
       "demo_url": "",
       "repo_url": "",
+      "show_link": 1,
       "image_url": "",
       "image_caption": "FIG 03.1 — DIGITAL SERVICES MANAGEMENT",
       "placeholder_icon": "dashboard",
@@ -322,6 +325,7 @@
       "domain": "vijana-hub.jnology.tz",
       "demo_url": "",
       "repo_url": "",
+      "show_link": 1,
       "image_url": "",
       "image_caption": "FIG 04.1 — COMMUNITY DIGITAL PLATFORM",
       "placeholder_icon": "groups",
@@ -380,12 +384,12 @@
       "stack": "PHP · MySQL · HTML5 · CSS3 · JS",
       "updated_label": "2026",
       "repo_info": "Available on request",
-      "target_link": "#case-champion-tour",
+      "target_link": "jnology.tech",
       "image_url": "/uploads/champion-tour-tanzania-showcase-cropped-fd9c73967ca2.jpg",
       "is_visible": 1,
       "sort_order": 1,
       "created_at": "2026-12-16T10:46:48.195Z",
-      "updated_at": "2026-12-16T10:51:57.265Z"
+      "updated_at": "2026-12-16T11:33:29.562Z"
     },
     {
       "id": 2,
