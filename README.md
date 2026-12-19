@@ -55,17 +55,17 @@ Self-contained full-stack web platform for **JNOLOGY (John Samweli Semkuruto)** 
 
 ### Option A — Free Static Hosting on GitHub Pages (No Database Required)
 A GitHub Actions workflow (`.github/workflows/pages.yml`) is already included.
-1. Open your repository on GitHub: `https://github.com/Johnsamwe/johnsamwe`
+1. Open your repository on GitHub: `https://johnsamwe.github.io`
 2. Go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
 3. Your site will go live at:
-   - **Public Portfolio**: `https://johnsamwe.github.io/johnsamwe/`
-   - **Static Admin CMS**: `https://johnsamwe.github.io/johnsamwe/admin.html`
+   - **Public Portfolio**: `https://johnsamwe.github.io`
+   - **Static Admin CMS**: `https://johnsamwe.github.io`
 4. In Static Admin CMS, connect a fine-grained **GitHub Personal Access Token** (with `Contents: Read and write` on `johnsamwe`) to create, edit, delete, manage selected code, upload images, and click **PUBLISH TO GITHUB** to auto-deploy changes!
 5. *(Optional)* To receive contact form submissions without opening an email app, create a free form endpoint on **Formspree** or **Web3Forms** and paste its URL under **Admin → Site & Identity → Contact & Footer → Static Form Endpoint**.
 
 ### Option B — Full Node.js Server + Live Monitoring on Render (Free Tier Available)
 A `render.yaml` Blueprint is included for running the full `server.js` + SQLite server online:
-1. Sign in to [Render](https://render.com) with your GitHub account.
+1. Sign in to [Render](https://johnsamwe.github.io) with your GitHub account.
 2. Click **New + → Blueprint** (or **Web Service**) and select `Johnsamwe/johnsamwe`.
 3. Render automatically detects `render.yaml` (`node --no-warnings server.js`) and gives you a live HTTPS URL with full SQLite, real-time server telemetry, inquiry inbox, and admin login.
 
