@@ -1044,6 +1044,13 @@
     // Download Contact Card (.vcf with 0673374041)
     document.getElementById('download-vcard-btn')?.addEventListener('click', downloadContactVCard);
 
+    // Track CV downloads from header & mobile drawer
+    ['nav-download-cv', 'mobile-download-cv'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('click', () => {
+        trackEvent('cv_download', 'John_Samweli_Semkuruto_CV.docx');
+      });
+    });
+
     // Floating Back-to-Top Scroll Progress Button
     const backTopBtn = document.getElementById('floating-back-top');
     const backTopRing = document.getElementById('back-top-ring');
